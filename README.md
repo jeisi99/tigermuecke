@@ -14,6 +14,27 @@ npm start
 
 Die Anwendung öffnet sich unter http://localhost:8080.
 
+## Funktionen
+
+-   Neuen Punkt erfassen: auf der Karte setzen (Stift-Knopf) oder am eigenen Standort (Knopf „+ GPS“).
+-   Drei Typen: Brutstätte, Eifalle, Falle für adulte Mücken. Das Formular zeigt je nach Typ nur die passenden Felder.
+-   Der Kanton wird beim Erfassen aus dem Standort ermittelt (Grenzen in `src/kantone.json`, BFS/swisstopo 2024 über das npm-Paket swiss-maps).
+-   Kontrollen nach ca. 5, 10 und 15 Tagen: Punkt antippen → „Bearbeiten / Kontrolle erfassen“.
+-   Popup mit Expositions- bzw. Fangdauer pro Kontrolle, Fotos als Anlagen.
+-   Bestimmungshilfe (Knopf „?“) mit Fotohilfe für Eier und adulte Mücken (Bilder in `public/hilfe/`).
+
+## Layer in ArcGIS Online
+
+Die App braucht einen Feature-Layer mit genau diesen Feldern (Vorlage: `tigermuecke_monitoring_gdb.zip`):
+
+-   Grunddaten: `typ`, `name`, `datum` (Datum mit Uhrzeit), `kanton`, `kommentar`
+-   Brutstätte: `brut_typ`, `massnahme`
+-   Kontrollen 1–3 (`k1_`, `k2_`, `k3_`): `datum`, `massnahme`, `zustand`, `gefunden`,
+    `eier_aedes`, `eier_andere`, `albopictus`, `japonicus`, `koreicus`
+
+Einstellungen: öffentlich freigeben, Bearbeitung mit „Hinzufügen“ und „Aktualisieren“, Anlagen aktivieren.
+Fehlt ein Feld, nennt die App es in der Statuszeile.
+
 ## Konfiguration
 
 Alle Karteneinstellungen stehen direkt oben in `src/MapView.tsx`:
@@ -22,20 +43,19 @@ Alle Karteneinstellungen stehen direkt oben in `src/MapView.tsx`:
 -   `layerId`: Layernummer innerhalb des Items, meist `0`.
 -   `center`, `zoom`, `basemap`: Kartenausschnitt und Hintergrundkarte.
     Koordinaten als `[Längengrad, Breitengrad]` angeben.
--   `popupTitle`, `popupFields`: Titel und Felder des Popups.
--   `categoryRenderer`: Farben für `category` (`cat1`, `cat2`, `cat3`); sonst grau.
--   `showEditor`, `editorFields`: Editor einblenden und Formularfelder festlegen.
+-   Datenmodell (Felder, Auswahllisten, Kontrolltermine) oben in `src/MapView.tsx`.
+-   `zeigeKoreicus`: Koreanische Buschmücke im Formular einblenden.
+-   `categoryRenderer`: Farben der Punkte nach `typ`.
 -   `showTimeBar`: Zeitschieber einblenden.
 
 Feldnamen müssen den tatsächlichen Namen im Layer entsprechen, nicht den Aliasnamen.
-Der Beispiellayer verwendet `name`, `description`, `category` und `dateObservation`.
 
 Der Layer muss öffentlich freigegeben sein. Der Editor (Stiftsymbol oben rechts)
 speichert direkt in ArcGIS Online. Bearbeiten und Löschen sind nur gemäss den
 Layer-Berechtigungen möglich. Eine Anmeldung ist nicht eingebaut.
 
-Für den Zeitschieber die Zeitfunktion des Layers in ArcGIS Online aktivieren,
-im Beispiel für `dateObservation`. Ein Datumsfeld allein genügt nicht.
+Der Zeitschieber nutzt das Feld `datum`. Die App aktiviert die Zeit selbst,
+auch wenn sie im Layer nicht eingestellt ist.
 
 ## Sprachen
 

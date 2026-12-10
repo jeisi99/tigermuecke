@@ -140,3 +140,102 @@ arcgis-editor {
         margin-bottom: 65px;
     }
 }
+
+/* Knopf "+ GPS": neuen Punkt am eigenen Standort erfassen. */
+.gps-button {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    border: none;
+    background: white;
+    color: #243746;
+    font: bold 13px Arial, sans-serif;
+    box-shadow: 0 1px 2px #0000004d;
+    cursor: pointer;
+}
+.gps-button:hover,
+.gps-button:focus-visible {
+    background: #f3f3f3;
+}
+
+/* Bestimmungshilfe im aufklappbaren Bereich oben rechts. */
+.hilfe {
+    width: min(420px, calc(100vw - 80px));
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 12px;
+    background: white;
+    font-size: 13px;
+}
+.hilfe h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+.hilfe h3 {
+    margin: 14px 0 6px;
+    font-size: 14px;
+}
+.hilfe h4 {
+    margin: 0 0 4px;
+    font-size: 13px;
+}
+.hilfe img {
+    width: 100%;
+    height: auto;
+}
+.hilfe ul {
+    margin: 0;
+    padding-left: 16px;
+}
+.hilfe-arten {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+}
+
+/* Grösseres Fenster zum Erfassen und Bearbeiten. */
+arcgis-expand arcgis-editor {
+    width: min(460px, calc(100vw - 90px));
+    height: calc(100vh - 230px);
+    max-height: 1000px;
+}
+/* Auf dem Handy: halbe Höhe, damit die Karte zum Antippen sichtbar bleibt. */
+@media (max-width: 600px) {
+    arcgis-expand arcgis-editor {
+        width: calc(100vw - 70px);
+        height: 46vh;
+    }
+    /* Das Diagramm braucht auf dem Handy zu viel Platz. */
+    .category-chart {
+        display: none;
+    }
+}
+
+/* Fehlersuch-Modus (nur mit ?debug in der Adresse). */
+.debug-panel {
+    position: fixed;
+    left: 8px;
+    bottom: 8px;
+    z-index: 1000;
+    width: min(560px, calc(100vw - 16px));
+    max-height: 40vh;
+    display: flex;
+    flex-direction: column;
+    background: #fffbe6;
+    border: 2px solid #e6a700;
+    font: 12px/1.35 Consolas, monospace;
+}
+.debug-kopf {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px;
+    border-bottom: 1px solid #e6a700;
+}
+.debug-panel pre {
+    margin: 0;
+    padding: 6px 8px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}

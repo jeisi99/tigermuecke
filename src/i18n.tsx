@@ -11,8 +11,10 @@ export const languages = {
 };
 export type Language = keyof typeof languages;
 export type TranslationKey = keyof typeof translations;
-const translationEntries: Record<string, Partial<Record<Language, string>>> =
-    translations;
+const translationEntries: Record<
+    string,
+    Partial<Record<Language, string>>
+> = translations;
 
 export function isLanguage(value: string | null): value is Language {
     return (
@@ -46,7 +48,12 @@ const LanguageContext = createContext<{
 } | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-    const [language, setLanguage] = useState<Language>(initialLanguage);
+    const [language, setLanguage] = useState<Language>(() => {
+        // Früh setzen, damit auch der Editor gleich in dieser Sprache startet.
+        const first = initialLanguage();
+        setLocale(first);
+        return first;
+    });
     useEffect(() => {
         document.documentElement.lang = language;
         document.title = translate(language, 'appTitle');

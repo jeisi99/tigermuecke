@@ -54,6 +54,8 @@ module.exports = (_, options) => ({
                     from: 'node_modules/@arcgis/charts-components/dist/cdn/assets',
                     to: 'assets/charts/assets',
                 },
+                // Bilder der Bestimmungshilfe.
+                { from: 'public/hilfe', to: 'hilfe' },
             ],
         }),
     ],

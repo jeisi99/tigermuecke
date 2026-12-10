@@ -1,15 +1,9 @@
 {
     "appTitle": {
-        "en": "GLOBE Tigermücke",
-        "de": "GLOBE Kartenstarter",
-        "fr": "GLOBE – carte de départ",
-        "it": "GLOBE – mappa iniziale"
-    },
-    "layerTitle": {
-        "en": "Test data",
-        "de": "Beispieldaten",
-        "fr": "Données exemples",
-        "it": "Dati di esempio"
+        "en": "Tiger mosquito monitoring",
+        "de": "Tigermücken-Monitoring",
+        "fr": "Suivi du moustique tigre",
+        "it": "Monitoraggio della zanzara tigre"
     },
     "instructions": {
         "en": "Click a point for details. Use the timeline to filter by date.",
@@ -72,10 +66,10 @@
         "it": "Mostra legenda"
     },
     "editObservations": {
-        "en": "Edit observations",
-        "de": "Beobachtungen bearbeiten",
-        "fr": "Modifier les observations",
-        "it": "Modifica osservazioni"
+        "en": "Add and edit",
+        "de": "Erfassen und bearbeiten",
+        "fr": "Saisir et modifier",
+        "it": "Inserisci e modifica"
     },
     "collapse": {
         "en": "Collapse",
@@ -83,59 +77,11 @@
         "fr": "Réduire",
         "it": "Comprimi"
     },
-    "name": {
-        "en": "Name",
-        "de": "Name",
-        "fr": "Nom",
-        "it": "Nome"
-    },
-    "category": {
-        "en": "Category",
-        "de": "Kategorie",
-        "fr": "Catégorie",
-        "it": "Categoria"
-    },
-    "description": {
-        "en": "Description",
-        "de": "Beschreibung",
-        "fr": "Description",
-        "it": "Descrizione"
-    },
-    "observationDate": {
-        "en": "Observation date",
-        "de": "Beobachtungsdatum",
-        "fr": "Date d’observation",
-        "it": "Data dell’osservazione"
-    },
-    "category1": {
-        "en": "Category 1",
-        "de": "Kategorie 1",
-        "fr": "Catégorie 1",
-        "it": "Categoria 1"
-    },
-    "category2": {
-        "en": "Category 2",
-        "de": "Kategorie 2",
-        "fr": "Catégorie 2",
-        "it": "Categoria 2"
-    },
-    "category3": {
-        "en": "Category 3",
-        "de": "Kategorie 3",
-        "fr": "Catégorie 3",
-        "it": "Categoria 3"
-    },
     "otherCategory": {
         "en": "Other / no category",
         "de": "Andere / keine Kategorie",
         "fr": "Autre / sans catégorie",
         "it": "Altro / nessuna categoria"
-    },
-    "chartTitle": {
-        "en": "Category distribution",
-        "de": "Verteilung der Kategorien",
-        "fr": "Répartition des catégories",
-        "it": "Distribuzione delle categorie"
     },
     "chartAll": {
         "en": "All observations · current date filter",
@@ -154,5 +100,515 @@
         "de": "Diagramm konnte nicht geladen werden.",
         "fr": "Impossible de charger le graphique.",
         "it": "Impossibile caricare il grafico."
+    },
+    "timeFieldMissing": {
+        "de": "Karte bereit. Das Feld „datum“ fehlt im Layer; der Zeitschieber bleibt ausgeblendet.",
+        "en": "Map ready. The layer has no “datum” field; the timeline is hidden.",
+        "fr": "Carte prête. Le champ « datum » manque ; le curseur temporel est masqué.",
+        "it": "Mappa pronta. Manca il campo “datum”; il cursore temporale è nascosto."
+    },
+    "timeFieldNotDate": {
+        "de": "Karte bereit. Das Feld „datum“ ist im Layer kein Datumsfeld (vermutlich Text). Layer mit Feldtyp „Datum“ neu erstellen.",
+        "en": "Map ready. The “datum” field is not a date field (probably text). Recreate the layer with field type “Date”.",
+        "fr": "Carte prête. Le champ « datum » n’est pas de type date (sans doute texte). Recréez la couche avec le type « Date ».",
+        "it": "Mappa pronta. Il campo “datum” non è di tipo data (probabilmente testo). Ricrea il layer con il tipo “Data”."
+    },
+    "layerTitle": {
+        "en": "Mosquito monitoring",
+        "de": "Mücken-Monitoring",
+        "fr": "Suivi des moustiques",
+        "it": "Monitoraggio delle zanzare"
+    },
+    "chartTitle": {
+        "en": "Data points by type",
+        "de": "Datenpunkte nach Typ",
+        "fr": "Points par type",
+        "it": "Punti per tipo"
+    },
+    "typ": {
+        "en": "What are you recording?",
+        "de": "Was erfasst du?",
+        "fr": "Que saisissez-vous ?",
+        "it": "Cosa registri?"
+    },
+    "typBrutstaette": {
+        "en": "Breeding site",
+        "de": "Brutstätte",
+        "fr": "Gîte larvaire",
+        "it": "Focolaio larvale"
+    },
+    "typEifalle": {
+        "en": "Egg trap",
+        "de": "Eifalle",
+        "fr": "Piège pondoir",
+        "it": "Ovitrappola"
+    },
+    "typMueckenfalle": {
+        "en": "Adult mosquito trap",
+        "de": "Falle für adulte Mücken",
+        "fr": "Piège à moustiques adultes",
+        "it": "Trappola per zanzare adulte"
+    },
+    "name": {
+        "en": "Name / organisation / school",
+        "de": "Name / Organisation / Schule",
+        "fr": "Nom / organisation / école",
+        "it": "Nome / organizzazione / scuola"
+    },
+    "nameHint": {
+        "en": "e.g. school name, class",
+        "de": "z. B. Gymnasium Muster, Klasse 5a",
+        "fr": "p. ex. nom de l’école, classe",
+        "it": "p. es. nome della scuola, classe"
+    },
+    "datum": {
+        "en": "Date & time (set up / found)",
+        "de": "Datum & Uhrzeit (Aufstellen / Fund)",
+        "fr": "Date et heure (pose / découverte)",
+        "it": "Data e ora (posa / ritrovamento)"
+    },
+    "datumHint": {
+        "de": "Bei Fallen: wann die Falle aufgestellt wurde. Leer gelassen gilt der Zeitpunkt des Speicherns.",
+        "en": "For traps: when the trap was set up. If left empty, the time of saving is used.",
+        "fr": "Pour les pièges : date de pose. Si vide, l’heure d’enregistrement est utilisée.",
+        "it": "Per le trappole: quando è stata posata. Se vuoto, vale l’ora del salvataggio."
+    },
+    "kanton": {
+        "en": "Canton",
+        "de": "Kanton",
+        "fr": "Canton",
+        "it": "Cantone"
+    },
+    "kommentar": {
+        "en": "Comments",
+        "de": "Kommentare",
+        "fr": "Commentaires",
+        "it": "Commenti"
+    },
+    "brutTyp": {
+        "en": "Type of breeding site",
+        "de": "Art der Brutstätte",
+        "fr": "Type de gîte",
+        "it": "Tipo di focolaio"
+    },
+    "massnahme": {
+        "en": "Breeding site removed / emptied / covered?",
+        "de": "Brutstätte entfernt / geleert / abgedeckt?",
+        "fr": "Gîte supprimé / vidé / couvert ?",
+        "it": "Focolaio rimosso / svuotato / coperto?"
+    },
+    "nichtMoeglich": {
+        "en": "not possible",
+        "de": "nicht möglich",
+        "fr": "impossible",
+        "it": "non possibile"
+    },
+    "brutBlumentopf": {
+        "en": "Flower pot",
+        "de": "Blumentopf",
+        "fr": "Pot de fleurs",
+        "it": "Vaso di fiori"
+    },
+    "brutRegentonne": {
+        "en": "Rain barrel",
+        "de": "Regentonne",
+        "fr": "Récupérateur d’eau",
+        "it": "Bidone dell’acqua piovana"
+    },
+    "brutVogelbad": {
+        "en": "Bird bath / watering can",
+        "de": "Vogelbad / Giesskanne",
+        "fr": "Bain d’oiseaux / arrosoir",
+        "it": "Abbeveratoio / annaffiatoio"
+    },
+    "brutDachrinne": {
+        "en": "Blocked gutter",
+        "de": "Verstopfte Dachrinne",
+        "fr": "Gouttière bouchée",
+        "it": "Grondaia otturata"
+    },
+    "brutBecherReifen": {
+        "en": "Cup / tyre",
+        "de": "Becher / Reifen",
+        "fr": "Gobelet / pneu",
+        "it": "Bicchiere / pneumatico"
+    },
+    "brutAbfluss": {
+        "en": "Drain pipe / manhole / gully",
+        "de": "Abflussrohr / Schacht / Dohle",
+        "fr": "Tuyau d’écoulement / regard / avaloir",
+        "it": "Tubo di scarico / pozzetto / tombino"
+    },
+    "brutMauerloch": {
+        "en": "Hole in wall",
+        "de": "Loch in Mauer",
+        "fr": "Trou dans un mur",
+        "it": "Buco nel muro"
+    },
+    "brutPlane": {
+        "en": "Plastic sheet / cover",
+        "de": "Plastikplane / Abdeckung",
+        "fr": "Bâche / couverture",
+        "it": "Telo di plastica / copertura"
+    },
+    "kontrolle": {
+        "en": "Check",
+        "de": "Kontrolle",
+        "fr": "Contrôle",
+        "it": "Controllo"
+    },
+    "kontrollen": {
+        "en": "Checks",
+        "de": "Kontrollen",
+        "fr": "Contrôles",
+        "it": "Controlli"
+    },
+    "kontrolleTitel": {
+        "en": "Check {nr} (after about {tage} days)",
+        "de": "Kontrolle {nr} (nach ca. {tage} Tagen)",
+        "fr": "Contrôle {nr} (après env. {tage} jours)",
+        "it": "Controllo {nr} (dopo ca. {tage} giorni)"
+    },
+    "kDatum": {
+        "en": "Date & time",
+        "de": "Datum & Uhrzeit",
+        "fr": "Date et heure",
+        "it": "Data e ora"
+    },
+    "kDatumHint": {
+        "en": "For traps: collection / check date.",
+        "de": "Bei Fallen: Einsammel- bzw. Kontrolldatum.",
+        "fr": "Pour les pièges : date de relevé.",
+        "it": "Per le trappole: data di raccolta / controllo."
+    },
+    "zustand": {
+        "en": "Trap condition",
+        "de": "Zustand der Falle",
+        "fr": "État du piège",
+        "it": "Stato della trappola"
+    },
+    "zustandHint": {
+        "en": "Needed to interpret “0 found”.",
+        "de": "Wichtig, damit „0 gefunden“ interpretierbar ist.",
+        "fr": "Nécessaire pour interpréter « 0 trouvé ».",
+        "it": "Serve per interpretare “0 trovati”."
+    },
+    "zustandOk": {
+        "en": "OK",
+        "de": "in Ordnung",
+        "fr": "en ordre",
+        "it": "in ordine"
+    },
+    "zustandAusgetrocknet": {
+        "en": "dried out",
+        "de": "ausgetrocknet",
+        "fr": "asséché",
+        "it": "secca"
+    },
+    "zustandUmgekippt": {
+        "en": "tipped over",
+        "de": "umgekippt",
+        "fr": "renversé",
+        "it": "rovesciata"
+    },
+    "zustandVerschwunden": {
+        "en": "missing",
+        "de": "verschwunden",
+        "fr": "disparu",
+        "it": "scomparsa"
+    },
+    "zustandSonstiges": {
+        "en": "other (describe in comments)",
+        "de": "anderes (in Kommentar beschreiben)",
+        "fr": "autre (décrire en commentaire)",
+        "it": "altro (descrivere nei commenti)"
+    },
+    "gefunden": {
+        "en": "Eggs or mosquitoes found?",
+        "de": "Eier bzw. Mücken gefunden?",
+        "fr": "Œufs ou moustiques trouvés ?",
+        "it": "Uova o zanzare trovate?"
+    },
+    "eierAedes": {
+        "en": "Number of Aedes eggs",
+        "de": "Anzahl Aedes-Eier",
+        "fr": "Nombre d’œufs d’Aedes",
+        "it": "Numero di uova di Aedes"
+    },
+    "eierAedesHint": {
+        "en": "On the filter paper / stick. See identification help (?).",
+        "de": "Auf dem Filterpapier/Holzstab. Siehe Bestimmungshilfe (?).",
+        "fr": "Sur le papier filtre / bâtonnet. Voir l’aide (?).",
+        "it": "Sulla carta filtro / bastoncino. Vedi aiuto (?)."
+    },
+    "eierAndere": {
+        "en": "Number of other mosquito eggs (optional)",
+        "de": "Anzahl andere Mückeneier (optional)",
+        "fr": "Nombre d’autres œufs (facultatif)",
+        "it": "Numero di altre uova (facoltativo)"
+    },
+    "eierAndereHint": {
+        "en": "Lie on the water surface, not on the filter paper.",
+        "de": "Liegen auf der Wasseroberfläche, nicht auf dem Filterpapier.",
+        "fr": "Se trouvent à la surface de l’eau, pas sur le papier filtre.",
+        "it": "Si trovano sulla superficie dell’acqua, non sulla carta filtro."
+    },
+    "albopictus": {
+        "en": "Number of Asian tiger mosquitoes (Ae. albopictus)",
+        "de": "Anzahl Asiatische Tigermücken (Ae. albopictus)",
+        "fr": "Nombre de moustiques tigres (Ae. albopictus)",
+        "it": "Numero di zanzare tigre (Ae. albopictus)"
+    },
+    "japonicus": {
+        "en": "Number of Asian bush mosquitoes (Ae. japonicus)",
+        "de": "Anzahl Japanische Buschmücken (Ae. japonicus)",
+        "fr": "Nombre d’Ae. japonicus",
+        "it": "Numero di Ae. japonicus"
+    },
+    "koreicus": {
+        "en": "Number of Korean bush mosquitoes (Ae. koreicus)",
+        "de": "Anzahl Koreanische Buschmücken (Ae. koreicus)",
+        "fr": "Nombre d’Ae. koreicus",
+        "it": "Numero di Ae. koreicus"
+    },
+    "exposition": {
+        "en": "Exposure (days)",
+        "de": "Expositionsdauer (Tage)",
+        "fr": "Durée d’exposition (jours)",
+        "it": "Durata di esposizione (giorni)"
+    },
+    "fangdauer": {
+        "en": "Trapping period (days)",
+        "de": "Fangdauer (Tage)",
+        "fr": "Durée de capture (jours)",
+        "it": "Durata di cattura (giorni)"
+    },
+    "keineKontrolle": {
+        "en": "No checks recorded yet.",
+        "de": "Noch keine Kontrolle erfasst.",
+        "fr": "Aucun contrôle saisi.",
+        "it": "Nessun controllo registrato."
+    },
+    "bearbeiten": {
+        "en": "Edit / add check",
+        "de": "Bearbeiten / Kontrolle erfassen",
+        "fr": "Modifier / saisir un contrôle",
+        "it": "Modifica / aggiungi controllo"
+    },
+    "bearbeitenHinweis": {
+        "en": "Checks after 5, 10 and 15 days: tap “Edit / add check” above.",
+        "de": "Kontrollen nach 5, 10 und 15 Tagen: oben auf „Bearbeiten / Kontrolle erfassen“ tippen.",
+        "fr": "Contrôles après 5, 10 et 15 jours : touchez « Modifier / saisir un contrôle ».",
+        "it": "Controlli dopo 5, 10 e 15 giorni: tocca “Modifica / aggiungi controllo”."
+    },
+    "grunddaten": {
+        "en": "Basic data",
+        "de": "Grunddaten",
+        "fr": "Données de base",
+        "it": "Dati di base"
+    },
+    "formularHinweis": {
+        "en": "Fill in the **basic data** first and save. Add the **checks** after 5, 10 and 15 days later: tap the point → *Edit / add check*. Identification help: **?** button top right.",
+        "de": "Zuerst **Grunddaten** ausfüllen und speichern. Die **Kontrollen** nach 5, 10 und 15 Tagen trägst du später ein: Punkt antippen → *Bearbeiten / Kontrolle erfassen*. Hilfe zur Bestimmung: Knopf **?** oben rechts.",
+        "fr": "Remplissez d’abord les **données de base** et enregistrez. Les **contrôles** après 5, 10 et 15 jours se saisissent plus tard : touchez le point → *Modifier / saisir un contrôle*. Aide : bouton **?** en haut à droite.",
+        "it": "Compila prima i **dati di base** e salva. I **controlli** dopo 5, 10 e 15 giorni si inseriscono dopo: tocca il punto → *Modifica / aggiungi controllo*. Aiuto: pulsante **?** in alto a destra."
+    },
+    "fotos": {
+        "en": "Photos",
+        "de": "Fotos",
+        "fr": "Photos",
+        "it": "Foto"
+    },
+    "fotosHinweis": {
+        "en": "Photos of eggs (e.g. through the microscope), mosquitoes or the breeding site. Photos can be added once the point has been saved.",
+        "de": "Fotos von Eiern (z. B. durchs Mikroskop), Mücken oder der Brutstätte. Fotos lassen sich hinzufügen, nachdem der Punkt einmal gespeichert ist.",
+        "fr": "Photos d’œufs (p. ex. au microscope), de moustiques ou du gîte. Ajout possible après le premier enregistrement.",
+        "it": "Foto di uova (p. es. al microscopio), zanzare o del focolaio. Si possono aggiungere dopo il primo salvataggio."
+    },
+    "gpsKnopf": {
+        "en": "+ GPS",
+        "de": "+ GPS",
+        "fr": "+ GPS",
+        "it": "+ GPS"
+    },
+    "gpsErfassen": {
+        "en": "Add a new point at my location",
+        "de": "Neuen Punkt an meinem Standort erfassen",
+        "fr": "Ajouter un point à ma position",
+        "it": "Aggiungi un punto nella mia posizione"
+    },
+    "gpsSuche": {
+        "en": "Finding your location…",
+        "de": "Standort wird gesucht…",
+        "fr": "Recherche de la position…",
+        "it": "Ricerca della posizione…"
+    },
+    "gpsOk": {
+        "en": "Location found. Fill in the form and save.",
+        "de": "Standort gefunden. Formular ausfüllen und speichern.",
+        "fr": "Position trouvée. Remplissez le formulaire et enregistrez.",
+        "it": "Posizione trovata. Compila il modulo e salva."
+    },
+    "gpsFehler": {
+        "en": "Location unavailable. Allow location access or place the point on the map with the pencil button.",
+        "de": "Standort nicht verfügbar. Standortfreigabe erlauben oder Punkt über den Stift-Knopf auf der Karte setzen.",
+        "fr": "Position indisponible. Autorisez la localisation ou placez le point avec le bouton crayon.",
+        "it": "Posizione non disponibile. Consenti la localizzazione o posiziona il punto con il pulsante matita."
+    },
+    "schemaFehler": {
+        "en": "The layer is missing fields the app needs. Recreate it from the template. Missing:",
+        "de": "Dem Layer fehlen Felder, die die App braucht. Layer aus der Vorlage neu erstellen. Fehlend:",
+        "fr": "Il manque des champs à la couche. Recréez-la à partir du modèle. Manquants :",
+        "it": "Al layer mancano campi. Ricrealo dal modello. Mancanti:"
+    },
+    "hilfe": {
+        "en": "Identification help",
+        "de": "Bestimmungshilfe",
+        "fr": "Aide à l’identification",
+        "it": "Aiuto all’identificazione"
+    },
+    "hilfeEierTitel": {
+        "en": "Mosquito eggs (egg trap)",
+        "de": "Eier von Stechmücken (Eifalle)",
+        "fr": "Œufs de moustiques (piège pondoir)",
+        "it": "Uova di zanzare (ovitrappola)"
+    },
+    "hilfeEierAlt": {
+        "en": "Comparison of Anopheles, Aedes and Culex eggs",
+        "de": "Eier von Anopheles-, Aedes- und Culex-Mücken im Vergleich",
+        "fr": "Comparaison des œufs d’Anopheles, Aedes et Culex",
+        "it": "Confronto tra uova di Anopheles, Aedes e Culex"
+    },
+    "hilfeEierText": {
+        "en": "Aedes eggs (e.g. tiger mosquito) are black, without floats and laid singly above the water, i.e. on the filter paper or stick. Anopheles eggs (with floats) and Culex eggs (as rafts) lie on the water surface.",
+        "de": "Aedes-Eier (z. B. Tigermücke) sind schwarz, ohne Schwimmer und liegen einzeln ausserhalb des Wassers, also auf dem Filterpapier oder Holzstab. Eier von Anopheles (mit seitlichen Schwimmern) und Culex (als Floss) liegen auf der Wasseroberfläche.",
+        "fr": "Les œufs d’Aedes (p. ex. moustique tigre) sont noirs, sans flotteurs, pondus isolément hors de l’eau (sur le papier filtre ou le bâtonnet). Ceux d’Anopheles (avec flotteurs) et de Culex (en radeau) sont à la surface de l’eau.",
+        "it": "Le uova di Aedes (p. es. zanzara tigre) sono nere, senza galleggianti, deposte singolarmente fuori dall’acqua (carta filtro o bastoncino). Quelle di Anopheles (con galleggianti) e Culex (a zattera) stanno sulla superficie dell’acqua."
+    },
+    "hilfeMueckenTitel": {
+        "en": "Adult mosquitoes (trap)",
+        "de": "Adulte Mücken (Mückenfalle)",
+        "fr": "Moustiques adultes (piège)",
+        "it": "Zanzare adulte (trappola)"
+    },
+    "hilfeMueckenAlt": {
+        "en": "Drawing of Aedes albopictus, Aedes koreicus and Aedes japonicus",
+        "de": "Zeichnung von Aedes albopictus, Aedes koreicus und Aedes japonicus",
+        "fr": "Dessin d’Aedes albopictus, koreicus et japonicus",
+        "it": "Disegno di Aedes albopictus, koreicus e japonicus"
+    },
+    "artAlbopictus": {
+        "en": "Asian tiger mosquito",
+        "de": "Asiatische Tigermücke",
+        "fr": "Moustique tigre",
+        "it": "Zanzara tigre"
+    },
+    "artKoreicus": {
+        "en": "Korean bush mosquito",
+        "de": "Koreanische Buschmücke",
+        "fr": "Moustique coréen",
+        "it": "Zanzara coreana"
+    },
+    "artJaponicus": {
+        "en": "Asian bush mosquito",
+        "de": "Japanische Buschmücke",
+        "fr": "Moustique japonais",
+        "it": "Zanzara giapponese"
+    },
+    "albo1": {
+        "en": "Small (approx. < 1 cm)",
+        "de": "Klein (ca. < 1 cm)",
+        "fr": "Petit (env. < 1 cm)",
+        "it": "Piccola (ca. < 1 cm)"
+    },
+    "albo2": {
+        "en": "Black back with a white line",
+        "de": "Schwarzer Rücken mit weisser Linie",
+        "fr": "Dos noir avec une ligne blanche",
+        "it": "Dorso nero con una linea bianca"
+    },
+    "albo3": {
+        "en": "Black-and-white striped legs (white tips)",
+        "de": "Schwarz-weiss gestreifte Beine (weisse Enden)",
+        "fr": "Pattes rayées noir et blanc (extrémités blanches)",
+        "it": "Zampe a strisce bianche e nere (punte bianche)"
+    },
+    "albo4": {
+        "en": "Black-and-white palps",
+        "de": "Schwarz-weisse Palpen",
+        "fr": "Palpes noir et blanc",
+        "it": "Palpi bianchi e neri"
+    },
+    "kor1": {
+        "en": "Brown back with several yellowish stripes",
+        "de": "Brauner Rücken mit mehreren gelblichen Streifen",
+        "fr": "Dos brun avec plusieurs bandes jaunâtres",
+        "it": "Dorso marrone con varie strisce giallastre"
+    },
+    "kor2": {
+        "en": "Black-and-white striped legs",
+        "de": "Schwarz-weiss gestreifte Beine",
+        "fr": "Pattes rayées noir et blanc",
+        "it": "Zampe a strisce bianche e nere"
+    },
+    "kor3": {
+        "en": "Black palps",
+        "de": "Schwarze Palpen",
+        "fr": "Palpes noirs",
+        "it": "Palpi neri"
+    },
+    "jap1": {
+        "en": "Larger",
+        "de": "Grösser",
+        "fr": "Plus grand",
+        "it": "Più grande"
+    },
+    "jap2": {
+        "en": "Brown back with several yellowish stripes",
+        "de": "Brauner Rücken mit mehreren gelblichen Streifen",
+        "fr": "Dos brun avec plusieurs bandes jaunâtres",
+        "it": "Dorso marrone con varie strisce giallastre"
+    },
+    "jap3": {
+        "en": "Black-and-white striped legs (black tips)",
+        "de": "Schwarz-weiss gestreifte Beine (schwarze Enden)",
+        "fr": "Pattes rayées noir et blanc (extrémités noires)",
+        "it": "Zampe a strisce bianche e nere (punte nere)"
+    },
+    "jap4": {
+        "en": "Black palps",
+        "de": "Schwarze Palpen",
+        "fr": "Palpes noirs",
+        "it": "Palpi neri"
+    },
+    "ja": {
+        "en": "yes",
+        "de": "ja",
+        "fr": "oui",
+        "it": "sì"
+    },
+    "nein": {
+        "en": "no",
+        "de": "nein",
+        "fr": "non",
+        "it": "no"
+    },
+    "kantonHint": {
+        "de": "Leer lassen: Der Kanton wird beim Speichern aus dem Standort ergänzt.",
+        "en": "Leave empty: the canton is added from the location when saving.",
+        "fr": "Laisser vide : le canton est ajouté selon la position à l’enregistrement.",
+        "it": "Lasciare vuoto: il cantone viene aggiunto dalla posizione al salvataggio."
+    },
+    "speicherFehler": {
+        "de": "Speichern fehlgeschlagen. Meldung von ArcGIS Online:",
+        "en": "Saving failed. Message from ArcGIS Online:",
+        "fr": "Échec de l’enregistrement. Message d’ArcGIS Online :",
+        "it": "Salvataggio non riuscito. Messaggio di ArcGIS Online:"
+    },
+    "gespeichert": {
+        "de": "Gespeichert.",
+        "en": "Saved.",
+        "fr": "Enregistré.",
+        "it": "Salvato."
     }
 }

@@ -2,17 +2,29 @@
 /// <reference types="@arcgis/charts-components/types/react" />
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import FeatureLayer from '@arcgis/core/layers/FeatureLayer.js';
+import FeatureTemplate from '@arcgis/core/layers/support/FeatureTemplate.js';
+import CodedValueDomain from '@arcgis/core/layers/support/CodedValueDomain.js';
 import FormTemplate from '@arcgis/core/form/FormTemplate.js';
-import FieldElement from '@arcgis/core/form/elements/FieldElement.js';
+import Graphic from '@arcgis/core/Graphic.js';
+import Point from '@arcgis/core/geometry/Point.js';
+import PopupTemplate from '@arcgis/core/PopupTemplate.js';
+import TextContent from '@arcgis/core/popup/content/TextContent.js';
+import AttachmentsContent from '@arcgis/core/popup/content/AttachmentsContent.js';
+import ActionButton from '@arcgis/core/support/actions/ActionButton.js';
 import UniqueValueRenderer from '@arcgis/core/renderers/UniqueValueRenderer.js';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
 import TimeExtent from '@arcgis/core/time/TimeExtent.js';
 import { watch } from '@arcgis/core/core/reactiveUtils.js';
+import esriConfig from '@arcgis/core/config.js';
 import { createModel } from '@arcgis/charts-components/model/shared/setup-utils';
 import '@arcgis/charts-components/components/arcgis-chart';
 
 type CategoryChartModel = Awaited<ReturnType<typeof createModel<'pieChart'>>>;
 import { useTranslation, translate, Language } from './i18n';
+import Hilfe from './Hilfe';
+import { findeKanton } from './kanton';
+import { debugAktiv, protokolliere } from './debug';
+import DebugPanel from './DebugPanel';
 
 // These imports register the custom HTML elements used in the TSX below.
 import '@arcgis/map-components/components/arcgis-map';
@@ -27,121 +39,686 @@ import '@arcgis/map-components/components/arcgis-time-bar';
 import '@arcgis/map-components/components/arcgis-time-bar-slider';
 import type { ArcgisMap } from '@arcgis/map-components/components/arcgis-map';
 import type { ArcgisEditor } from '@arcgis/map-components/components/arcgis-editor';
+import type { ArcgisExpand } from '@arcgis/map-components/components/arcgis-expand';
 
-// START HERE: change these settings to use your own ArcGIS Online data.
-// Copy the item ID from the ArcGIS Online item page: .../home/item.html?id=YOUR_ID.
-// This is the item ID, not a web map ID or a service URL.
+// =====================================================================
+// DATENMODELL
+// Feldnamen ("name") müssen genau den Feldnamen im ArcGIS-Online-Layer
+// entsprechen. Texte ("labelKey") stehen in src/translations.json.
+// Gespeichert wird immer "value", angezeigt wird der übersetzte Text.
+// =====================================================================
+
+type Typ = 'brutstaette' | 'eifalle' | 'mueckenfalle';
+type Option = { value: string; labelKey?: string; label?: string };
+
+const options: Record<string, Option[]> = {
+    typ: [
+        { value: 'brutstaette', labelKey: 'typBrutstaette' },
+        { value: 'eifalle', labelKey: 'typEifalle' },
+        { value: 'mueckenfalle', labelKey: 'typMueckenfalle' },
+    ],
+    jaNein: [
+        { value: 'ja', labelKey: 'ja' },
+        { value: 'nein', labelKey: 'nein' },
+    ],
+    massnahme: [
+        { value: 'ja', labelKey: 'ja' },
+        { value: 'nein', labelKey: 'nein' },
+        { value: 'nicht_moeglich', labelKey: 'nichtMoeglich' },
+    ],
+    brutTyp: [
+        { value: 'blumentopf', labelKey: 'brutBlumentopf' },
+        { value: 'regentonne', labelKey: 'brutRegentonne' },
+        { value: 'vogelbad_giesskanne', labelKey: 'brutVogelbad' },
+        { value: 'dachrinne', labelKey: 'brutDachrinne' },
+        { value: 'becher_reifen', labelKey: 'brutBecherReifen' },
+        { value: 'abfluss_schacht', labelKey: 'brutAbfluss' },
+        { value: 'mauerloch', labelKey: 'brutMauerloch' },
+        { value: 'plane_abdeckung', labelKey: 'brutPlane' },
+    ],
+    zustand: [
+        { value: 'in_ordnung', labelKey: 'zustandOk' },
+        { value: 'ausgetrocknet', labelKey: 'zustandAusgetrocknet' },
+        { value: 'umgekippt', labelKey: 'zustandUmgekippt' },
+        { value: 'verschwunden', labelKey: 'zustandVerschwunden' },
+        { value: 'sonstiges', labelKey: 'zustandSonstiges' },
+    ],
+    kanton: [
+        ['AG', 'Aargau'],
+        ['AI', 'Appenzell Innerrhoden'],
+        ['AR', 'Appenzell Ausserrhoden'],
+        ['BE', 'Bern'],
+        ['BL', 'Basel-Landschaft'],
+        ['BS', 'Basel-Stadt'],
+        ['FR', 'Fribourg / Freiburg'],
+        ['GE', 'Genève'],
+        ['GL', 'Glarus'],
+        ['GR', 'Graubünden'],
+        ['JU', 'Jura'],
+        ['LU', 'Luzern'],
+        ['NE', 'Neuchâtel'],
+        ['NW', 'Nidwalden'],
+        ['OW', 'Obwalden'],
+        ['SG', 'St. Gallen'],
+        ['SH', 'Schaffhausen'],
+        ['SO', 'Solothurn'],
+        ['SZ', 'Schwyz'],
+        ['TG', 'Thurgau'],
+        ['TI', 'Ticino'],
+        ['UR', 'Uri'],
+        ['VD', 'Vaud'],
+        ['VS', 'Valais / Wallis'],
+        ['ZG', 'Zug'],
+        ['ZH', 'Zürich'],
+    ].map(([value, name]) => ({ value, label: `${name} (${value})` })),
+};
+
+// Kontrolltermine. Für jeden Termin braucht der Layer die Felder k1_…, k2_…, k3_…
+const kontrollen = [
+    { nr: 1, tage: 5 },
+    { nr: 2, tage: 10 },
+    { nr: 3, tage: 15 },
+];
+
+// Koreanische Buschmücke ("evtl. später"): Das Feld existiert im Layer schon,
+// wird aber erst angezeigt, wenn du das hier auf true stellst.
+const zeigeKoreicus = false;
+
+type FieldDef = {
+    name: string;
+    labelKey: string;
+    hintKey?: string;
+    options?: Option[];
+    required?: boolean;
+    // Nur bei diesen Typen anzeigen.
+    typ?: Typ[];
+    // Nur anzeigen, wenn dieses andere Feld den Wert "ja" hat.
+    wennJa?: string;
+    datum?: boolean;
+};
+
+const fallen: Typ[] = ['eifalle', 'mueckenfalle'];
+
+const grundFelder: FieldDef[] = [
+    {
+        name: 'typ',
+        labelKey: 'typ',
+        options: options.typ,
+        required: true,
+    },
+    { name: 'name', labelKey: 'name', hintKey: 'nameHint', required: true },
+    {
+        name: 'datum',
+        labelKey: 'datum',
+        hintKey: 'datumHint',
+        datum: true,
+    },
+    {
+        name: 'kanton',
+        labelKey: 'kanton',
+        hintKey: 'kantonHint',
+        options: options.kanton,
+    },
+    { name: 'kommentar', labelKey: 'kommentar' },
+];
+
+const brutFelder: FieldDef[] = [
+    {
+        name: 'brut_typ',
+        labelKey: 'brutTyp',
+        options: options.brutTyp,
+        required: true,
+        typ: ['brutstaette'],
+    },
+    {
+        name: 'massnahme',
+        labelKey: 'massnahme',
+        options: options.massnahme,
+        typ: ['brutstaette'],
+    },
+];
+
+function kontrollFelder(nr: number): FieldDef[] {
+    const k = `k${nr}_`;
+    return [
+        {
+            name: `${k}datum`,
+            labelKey: 'kDatum',
+            hintKey: 'kDatumHint',
+            datum: true,
+        },
+        {
+            name: `${k}massnahme`,
+            labelKey: 'massnahme',
+            options: options.massnahme,
+            typ: ['brutstaette'],
+        },
+        {
+            name: `${k}zustand`,
+            labelKey: 'zustand',
+            hintKey: 'zustandHint',
+            options: options.zustand,
+            typ: fallen,
+        },
+        {
+            name: `${k}gefunden`,
+            labelKey: 'gefunden',
+            options: options.jaNein,
+            typ: fallen,
+        },
+        {
+            name: `${k}eier_aedes`,
+            labelKey: 'eierAedes',
+            hintKey: 'eierAedesHint',
+            typ: ['eifalle'],
+            wennJa: `${k}gefunden`,
+        },
+        {
+            name: `${k}eier_andere`,
+            labelKey: 'eierAndere',
+            hintKey: 'eierAndereHint',
+            typ: ['eifalle'],
+            wennJa: `${k}gefunden`,
+        },
+        {
+            name: `${k}albopictus`,
+            labelKey: 'albopictus',
+            typ: ['mueckenfalle'],
+            wennJa: `${k}gefunden`,
+        },
+        {
+            name: `${k}japonicus`,
+            labelKey: 'japonicus',
+            typ: ['mueckenfalle'],
+            wennJa: `${k}gefunden`,
+        },
+        ...(zeigeKoreicus
+            ? [
+                  {
+                      name: `${k}koreicus`,
+                      labelKey: 'koreicus',
+                      typ: ['mueckenfalle'] as Typ[],
+                      wennJa: `${k}gefunden`,
+                  },
+              ]
+            : []),
+    ];
+}
+
+const alleFelder = [
+    ...grundFelder,
+    ...brutFelder,
+    ...kontrollen.flatMap((k) => kontrollFelder(k.nr)),
+];
+
 const mapConfig = {
-    featureLayerItemId: 'df98584392c148bb9d88a2b30ba7d091',
-    // An item can contain several layers. Choose the layer number within it.
+    // START HERE: Item-ID des Feature-Layers aus der ArcGIS-Online-Adresse
+    // (.../home/item.html?id=DIESE_ID).
+    featureLayerItemId: 'a2fad85ebaf740d8a593a39a78dd37af',
     layerId: 0,
     layerTitleKey: 'layerTitle',
 
-    // Longitude comes first, then latitude. This view starts over Switzerland.
+    // Startansicht: ganze Schweiz. Längengrad zuerst, dann Breitengrad.
     center: [8.2, 46.8],
     zoom: 8,
-
-    // This basemap works without an API key for this starter.
     basemap: 'topo',
 
-    // Unique-value rendering: match stored category codes, not display labels.
-    // Add or change entries here to customize the map colors and legend.
+    // Farben der Punkte nach Typ (farbenblind-taugliche Palette).
     categoryRenderer: {
-        field: 'category',
+        field: 'typ',
         values: [
-            { value: 'cat1', labelKey: 'category1', color: '#0072B2' },
-            { value: 'cat2', labelKey: 'category2', color: '#E69F00' },
-            { value: 'cat3', labelKey: 'category3', color: '#009E73' },
+            {
+                value: 'brutstaette',
+                labelKey: 'typBrutstaette',
+                color: '#E69F00',
+            },
+            { value: 'eifalle', labelKey: 'typEifalle', color: '#0072B2' },
+            {
+                value: 'mueckenfalle',
+                labelKey: 'typMueckenfalle',
+                color: '#CC79A7',
+            },
         ],
         defaultColor: '#808080',
         defaultLabelKey: 'otherCategory',
     },
 
-    // Text keys (titleKey, labelKey) refer to src/translations.json.
-    // Field names and stored category codes stay unchanged in every language.
-    // Braces insert an attribute from the clicked feature.
-    popupTitle: '{name}',
-    popupFields: [
-        { fieldName: 'name', labelKey: 'name' },
-        { fieldName: 'category', labelKey: 'category' },
-        { fieldName: 'description', labelKey: 'description' },
-        {
-            fieldName: 'dateObservation',
-            labelKey: 'observationDate',
-            format: { dateFormat: 'short-date' as const },
-        },
-    ],
-
-    // The Editor saves directly to ArcGIS Online when the user clicks Save.
-    // The layer's sharing and editing permissions decide which actions are allowed.
+    dateField: 'datum',
     showEditor: true,
-    editorFields: [
-        { fieldName: 'name', labelKey: 'name' },
-        { fieldName: 'category', labelKey: 'category' },
-        { fieldName: 'description', labelKey: 'description' },
-        { fieldName: 'dateObservation', labelKey: 'observationDate' },
-    ],
-
-    // The time slider reads the layer's time settings from ArcGIS Online.
-    // In ArcGIS Online, enable time using dateObservation to show the slider.
-    // Having a date field alone does not enable time on the layer.
-    // Set this to false if your layer has no time data.
     showTimeBar: true,
 };
 
-// Field names and category codes are data; only labels are translated.
+// =====================================================================
+// Hilfsfunktionen
+// =====================================================================
+
+function escapeHtml(text: string) {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// Arcade-Bedingung, wann ein Feld sichtbar ist.
+function bedingung(field: FieldDef): string | null {
+    const teile: string[] = [];
+    if (field.typ)
+        teile.push(`Includes(${JSON.stringify(field.typ)}, $feature.typ)`);
+    if (field.wennJa) teile.push(`$feature.${field.wennJa} == "ja"`);
+    return teile.length ? teile.join(' && ') : null;
+}
+
+// Sammelt Arcade-Ausdrücke und vergibt eindeutige Namen.
+function createExpressionRegistry() {
+    const names = new Map<string, string>();
+    return {
+        name(expression: string) {
+            if (!names.has(expression))
+                names.set(expression, `ausdruck_${names.size + 1}`);
+            return names.get(expression) as string;
+        },
+        infos() {
+            return [...names].map(([expression, name]) => ({
+                name,
+                expression,
+                returnType: 'boolean' as const,
+            }));
+        },
+    };
+}
+
+function optionLabel(option: Option | undefined, t: (key: string) => string) {
+    if (!option) return undefined;
+    return option.label ?? t(option.labelKey ?? option.value);
+}
+
+// =====================================================================
+// Karte, Formular und Popup an die Sprache anpassen
+// =====================================================================
+
 function updateLayerLabels(layer: FeatureLayer, language: Language) {
     const t = (key: string) => translate(language, key);
+    const formatDate = (value: unknown) =>
+        new Intl.DateTimeFormat(language, {
+            dateStyle: 'short',
+            timeStyle: 'short',
+        }).format(new Date(value as number));
+    const formatValue = (field: FieldDef, value: unknown) => {
+        if (value === null || value === undefined || value === '') return '';
+        if (field.datum) return formatDate(value);
+        if (field.options) {
+            const label = optionLabel(
+                field.options.find((option) => option.value === value),
+                t
+            );
+            if (label) return label;
+        }
+        return String(value);
+    };
+    const passt = (field: FieldDef, attributes: Record<string, unknown>) =>
+        (!field.typ || field.typ.includes(attributes.typ as Typ)) &&
+        (!field.wennJa || attributes[field.wennJa] === 'ja');
+
     layer.title = t(mapConfig.layerTitleKey);
+
+    // Auswahllisten als Domains am geladenen Layer: Diagramm und Tabellen
+    // zeigen so "Eifalle" statt "eifalle".
+    for (const field of alleFelder) {
+        const layerField = layer.loaded ? layer.getField(field.name) : null;
+        if (layerField && field.options)
+            layerField.domain = new CodedValueDomain({
+                name: field.name,
+                codedValues: field.options.map((option) => ({
+                    code: option.value,
+                    name: optionLabel(option, t) as string,
+                })),
+            });
+    }
+
+    // Symbole nach Typ.
+    const renderer = mapConfig.categoryRenderer;
     layer.renderer = new UniqueValueRenderer({
-        field: mapConfig.categoryRenderer.field,
-        defaultLabel: t(mapConfig.categoryRenderer.defaultLabelKey),
+        field: renderer.field,
+        defaultLabel: t(renderer.defaultLabelKey),
         defaultSymbol: new SimpleMarkerSymbol({
-            color: mapConfig.categoryRenderer.defaultColor,
+            color: renderer.defaultColor,
             size: 10,
             outline: { color: 'white', width: 1 },
         }),
-        uniqueValueInfos: mapConfig.categoryRenderer.values.map((category) => ({
+        uniqueValueInfos: renderer.values.map((category) => ({
             value: category.value,
             label: t(category.labelKey),
             symbol: new SimpleMarkerSymbol({
                 color: category.color,
-                size: 10,
+                size: 11,
                 outline: { color: 'white', width: 1 },
             }),
         })),
     });
-    layer.popupTemplate = {
-        title: mapConfig.popupTitle,
-        content: [
-            {
-                type: 'fields',
-                fieldInfos: mapConfig.popupFields.map((field) => ({
-                    ...field,
-                    label: t(field.labelKey),
-                })),
-            },
+
+    // Vorlagen: beim Erfassen auf der Karte zuerst den Typ wählen.
+    layer.templates = options.typ.map(
+        (option) =>
+            new FeatureTemplate({
+                name: optionLabel(option, t),
+                drawingTool: 'point',
+                prototype: {
+                    attributes: { typ: option.value, datum: Date.now() },
+                },
+            })
+    );
+
+    // ---------- Popup ----------
+    layer.popupTemplate = new PopupTemplate({
+        outFields: ['*'],
+        actions: [
+            new ActionButton({
+                id: 'bearbeiten',
+                title: t('bearbeiten'),
+                icon: 'pencil',
+            }),
         ],
+        title: (event) => {
+            const a = event.graphic.attributes ?? {};
+            const typ = formatValue(grundFelder[0], a.typ);
+            return (
+                [typ, a.name].filter(Boolean).join(' – ') ||
+                t(mapConfig.layerTitleKey)
+            );
+        },
+        content: (event) => {
+            const a: Record<string, unknown> = event.graphic.attributes ?? {};
+            const zeile = (label: string, value: string) =>
+                `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(
+                    value
+                )}</td></tr>`;
+            const grund = [...grundFelder, ...brutFelder]
+                .filter((field) => field.name !== 'typ' && passt(field, a))
+                .map((field) => [
+                    t(field.labelKey),
+                    formatValue(field, a[field.name]),
+                ])
+                .filter(([, value]) => value !== '')
+                .map(([label, value]) => zeile(label, value))
+                .join('');
+
+            // Kontrollen: ein kompakter Block pro Kontrolle (passt aufs Handy).
+            let vorher = a.datum as number | null;
+            const dauerKey =
+                a.typ === 'eifalle'
+                    ? 'exposition'
+                    : a.typ === 'mueckenfalle'
+                    ? 'fangdauer'
+                    : null;
+            const bloecke = kontrollen
+                .filter((k) => a[`k${k.nr}_datum`])
+                .map((k) => {
+                    const datum = a[`k${k.nr}_datum`] as number;
+                    const tage =
+                        vorher != null
+                            ? Math.round((datum - vorher) / 86400000)
+                            : null;
+                    vorher = datum;
+                    const titel = `${t('kontrolle')} ${k.nr}: ${formatDate(
+                        datum
+                    )}`;
+                    const zeilen = [
+                        dauerKey && tage != null
+                            ? zeile(t(dauerKey), String(tage))
+                            : '',
+                        ...kontrollFelder(k.nr)
+                            .filter((field) => !field.datum && passt(field, a))
+                            .map((field) => [
+                                t(field.labelKey),
+                                formatValue(field, a[field.name]),
+                            ])
+                            .filter(([, value]) => value !== '')
+                            .map(([label, value]) => zeile(label, value)),
+                    ].join('');
+                    return `<h4>${escapeHtml(
+                        titel
+                    )}</h4><table class="esri-widget__table">${zeilen}</table>`;
+                });
+            const kontrollTabelle = bloecke.length
+                ? bloecke.join('')
+                : `<p>${escapeHtml(t('keineKontrolle'))}</p>`;
+
+            return [
+                new TextContent({
+                    text: `<table class="esri-widget__table">${grund}</table>
+                        <h3>${escapeHtml(t('kontrollen'))}</h3>
+                        ${kontrollTabelle}
+                        <p><em>${escapeHtml(t('bearbeitenHinweis'))}</em></p>`,
+                }),
+                new AttachmentsContent({ displayType: 'preview' }),
+            ];
+        },
+    });
+
+    // ---------- Formular ----------
+    const ausdruecke = createExpressionRegistry();
+    const immer = ausdruecke.name('true');
+    const fieldElement = (field: FieldDef) => {
+        const sichtbar = bedingung(field);
+        const sichtbarName = sichtbar ? ausdruecke.name(sichtbar) : undefined;
+        return {
+            type: 'field' as const,
+            fieldName: field.name,
+            label: t(field.labelKey),
+            hint: field.hintKey ? t(field.hintKey) : undefined,
+            visibilityExpression: sichtbarName,
+            requiredExpression: field.required
+                ? sichtbarName ?? immer
+                : undefined,
+            domain: field.options
+                ? {
+                      type: 'coded-value' as const,
+                      name: field.name,
+                      codedValues: field.options.map((option) => ({
+                          code: option.value,
+                          name: optionLabel(option, t) as string,
+                      })),
+                  }
+                : undefined,
+        };
     };
+    const nurBrut = ausdruecke.name(
+        `Includes(${JSON.stringify(['brutstaette'])}, $feature.typ)`
+    );
+
     layer.formTemplate = new FormTemplate({
         title: t(mapConfig.layerTitleKey),
-        elements: mapConfig.editorFields.map(
-            (field) =>
-                new FieldElement({
-                    fieldName: field.fieldName,
-                    label: t(field.labelKey),
-                })
-        ),
+        elements: [
+            {
+                type: 'text',
+                textFormat: 'markdown',
+                text: t('formularHinweis'),
+            },
+            {
+                type: 'group',
+                label: t('grunddaten'),
+                initialState: 'expanded',
+                elements: grundFelder.map(fieldElement),
+            },
+            {
+                type: 'group',
+                label: t('typBrutstaette'),
+                visibilityExpression: nurBrut,
+                initialState: 'expanded',
+                elements: brutFelder.map(fieldElement),
+            },
+            ...kontrollen.map((k) => ({
+                type: 'group' as const,
+                label: t('kontrolleTitel')
+                    .replace('{nr}', String(k.nr))
+                    .replace('{tage}', String(k.tage)),
+                // Ohne Sichtbarkeits-Bedingung: Diese liess sich in manchen
+                // Umgebungen nicht auswerten und blockierte das Speichern.
+                initialState: 'collapsed' as const,
+                elements: kontrollFelder(k.nr).map(fieldElement),
+            })),
+        ],
+        expressionInfos: ausdruecke.infos(),
     });
 }
+
+// Aktiviert die Zeit über das Datumsfeld, auch wenn das in ArcGIS Online
+// nicht eingestellt ist. Gibt einen Statusschlüssel zurück, falls es nicht geht.
+async function ensureTimeInfo(
+    layer: FeatureLayer,
+    signal: AbortSignal
+): Promise<string | null> {
+    if (layer.timeInfo?.fullTimeExtent?.start) return null;
+    const field = layer.getField(mapConfig.dateField);
+    if (!field) return 'timeFieldMissing';
+    if (!['date', 'date-only', 'timestamp-offset'].includes(field.type))
+        return 'timeFieldNotDate';
+    const query = layer.createQuery();
+    query.outStatistics = [
+        {
+            statisticType: 'min',
+            onStatisticField: field.name,
+            outStatisticFieldName: 'minDatum',
+        },
+        {
+            statisticType: 'max',
+            onStatisticField: field.name,
+            outStatisticFieldName: 'maxDatum',
+        },
+    ];
+    const result = await layer.queryFeatures(query, { signal });
+    const stats = result.features[0]?.attributes ?? {};
+    if (stats.minDatum == null || stats.maxDatum == null) return null;
+    layer.timeInfo = {
+        startField: field.name,
+        fullTimeExtent: {
+            start: new Date(stats.minDatum),
+            end: new Date(stats.maxDatum),
+        },
+    };
+    return null;
+}
+
+// Antworten von ArcGIS Online beim Speichern abfangen, damit Erfolg und
+// Fehler in der Statuszeile sichtbar werden (nicht nur in der Konsole).
+type SpeicherMeldung = (ok: boolean, text?: string) => void;
+let meldeSpeichern: SpeicherMeldung | null = null;
+type EditResult = {
+    success?: boolean;
+    error?: { code?: number; description?: string };
+};
+// Neue Punkte vor dem Senden ergänzen: fehlt das Datum, gilt "jetzt";
+// fehlt der Kanton, wird er aus dem Standort bestimmt. So muss das
+// Formular während des Ausfüllens nicht verändert werden.
+type NeuerPunkt = {
+    attributes?: Record<string, unknown>;
+    geometry?: {
+        x?: number;
+        y?: number;
+        spatialReference?: { wkid?: number; latestWkid?: number };
+    };
+};
+function ergaenzePunkt(punkt: NeuerPunkt) {
+    const attribute = (punkt.attributes ??= {});
+    if (attribute.datum == null) attribute.datum = Date.now();
+    const { x, y } = punkt.geometry ?? {};
+    if (!attribute.kanton && x != null && y != null) {
+        // Web Mercator (Meter) oder bereits Längen-/Breitengrad?
+        const wgs84 = Math.abs(x) <= 180 && Math.abs(y) <= 90;
+        const lon = wgs84 ? x : (x / 6378137) * (180 / Math.PI);
+        const lat = wgs84
+            ? y
+            : (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) *
+              (180 / Math.PI);
+        const kanton = findeKanton(lon, lat);
+        if (kanton) attribute.kanton = kanton;
+    }
+}
+function ergaenzeAnfrage(query: Record<string, unknown> | undefined) {
+    if (!query) return;
+    if (typeof query.adds === 'string') {
+        const adds = JSON.parse(query.adds) as NeuerPunkt[];
+        adds.forEach(ergaenzePunkt);
+        query.adds = JSON.stringify(adds);
+    }
+    if (typeof query.edits === 'string') {
+        const edits = JSON.parse(query.edits) as { adds?: NeuerPunkt[] }[];
+        edits.forEach((edit) => edit.adds?.forEach(ergaenzePunkt));
+        query.edits = JSON.stringify(edits);
+    }
+}
+
+esriConfig.request.interceptors?.push({
+    urls: /\/(applyEdits|addFeatures|updateFeatures|addAttachment)\b/,
+    before: (params) => {
+        protokolliere(`Sende an ArcGIS Online: ${params.url.split('/').pop()}`);
+        try {
+            ergaenzeAnfrage(
+                params.requestOptions?.query as
+                    | Record<string, unknown>
+                    | undefined
+            );
+        } catch (cause) {
+            console.error('Ergänzen von Datum/Kanton fehlgeschlagen:', cause);
+        }
+    },
+    after: (response) => {
+        const data = response.data as
+            | {
+                  error?: { message?: string; details?: string[] };
+                  addResults?: EditResult[];
+                  updateResults?: EditResult[];
+              }
+            | EditResult[]
+            | undefined;
+        const ergebnisse: EditResult[] = Array.isArray(data)
+            ? data.flatMap(
+                  (layerResult) =>
+                      [
+                          ...((layerResult as { addResults?: EditResult[] })
+                              .addResults ?? []),
+                          ...((layerResult as { updateResults?: EditResult[] })
+                              .updateResults ?? []),
+                      ] as EditResult[]
+              )
+            : [...(data?.addResults ?? []), ...(data?.updateResults ?? [])];
+        const serverFehler = !Array.isArray(data) ? data?.error : undefined;
+        const fehlgeschlagen = ergebnisse.find((r) => r.success === false);
+        const fehler = serverFehler
+            ? [serverFehler.message, ...(serverFehler.details ?? [])].join(' ')
+            : fehlgeschlagen
+            ? `${fehlgeschlagen.error?.description ?? ''} (Code ${
+                  fehlgeschlagen.error?.code ?? '?'
+              })`
+            : null;
+        if (fehler) console.error('Speichern fehlgeschlagen:', fehler);
+        else protokolliere('Antwort von ArcGIS Online: gespeichert');
+        meldeSpeichern?.(!fehler, fehler ?? undefined);
+    },
+    error: (error) => {
+        console.error('Speichern fehlgeschlagen:', error);
+        meldeSpeichern?.(false, String(error?.message ?? error));
+    },
+});
+
+// =====================================================================
+// Komponente
+// =====================================================================
 
 export default function MapView() {
     const { language, t } = useTranslation();
     const mapElement = useRef<ArcgisMap>(null);
     const editorElement = useRef<ArcgisEditor>(null);
+    const editorExpand = useRef<ArcgisExpand>(null);
+    const popupHandle = useRef<{ remove(): void } | null>(null);
     const request = useRef<AbortController | null>(null);
     const selectionHandle = useRef<{ remove(): void } | null>(null);
     const editorHandle = useRef<{ remove(): void } | null>(null);
+    const kantonHandle = useRef<{ remove(): void } | null>(null);
+    const [vorbelegt] = useState(() => new WeakSet<object>());
+    const [beobachtet] = useState(() => new WeakSet<object>());
+    const letzterAblauf = useRef('');
     const [chartModel, setChartModel] = useState<CategoryChartModel>();
     const [selectedIds, setSelectedIds] = useState<(number | string)[]>([]);
     const selectedCount = selectedIds.length;
@@ -154,12 +731,12 @@ export default function MapView() {
     );
     const [chartError, setChartError] = useState(false);
     const [status, setStatus] = useState('loading');
+    const [statusDetail, setStatusDetail] = useState('');
     const [error, setError] = useState('');
     const [fullTimeExtent, setFullTimeExtent] = useState<TimeExtent | null>(
         null
     );
 
-    // Create one layer for this map; React renders the controls below.
     const [layer] = useState(
         () =>
             new FeatureLayer({
@@ -173,15 +750,30 @@ export default function MapView() {
     const editorLayers = useMemo(() => [{ layer }], [layer]);
     const timeStops = useMemo(() => ({ count: 50 }), []);
 
-    // Modern components follow the page language without rebuilding the map.
     useEffect(() => {
         updateLayerLabels(layer, language);
     }, [layer, language]);
+    useEffect(() => {
+        meldeSpeichern = (ok, text) => {
+            if (ok) {
+                setError('');
+                setStatus('gespeichert');
+            } else {
+                setError('speicherFehler');
+                setStatusDetail(text ?? '');
+            }
+        };
+        return () => {
+            meldeSpeichern = null;
+        };
+    }, []);
     useEffect(
         () => () => {
             request.current?.abort();
             selectionHandle.current?.remove();
             editorHandle.current?.remove();
+            popupHandle.current?.remove();
+            kantonHandle.current?.remove();
         },
         []
     );
@@ -202,7 +794,118 @@ export default function MapView() {
         setSelectedIds(ids.length ? [...ids] : id != null ? [id] : []);
     }
 
+    // Beim Erfassen Datum (jetzt) und Kanton (aus dem Standort) vorausfüllen,
+    // auch bei der Vorlage "New Feature" aus ArcGIS Online.
+    function watchKanton() {
+        kantonHandle.current?.remove();
+        kantonHandle.current = watch(
+            () => {
+                const workflow = editorElement.current?.activeWorkflow;
+                if (workflow?.type !== 'create-features') return null;
+                const form = workflow.data.viewModel.formViewModel;
+                if (!form) return null;
+                const feature =
+                    'activeFeature' in form ? form.activeFeature : form.feature;
+                const geometry = feature?.geometry;
+                // Auch neu prüfen, sobald das Formular den Punkt übernimmt.
+                const anzahl = 'features' in form ? form.features.length : 1;
+                return feature && geometry?.type === 'point'
+                    ? { form, feature, point: geometry, anzahl }
+                    : null;
+            },
+            (value) => {
+                if (!value) return;
+                const { form, feature, point } = value;
+                // Nur einmal pro Punkt; eigene Eingaben werden nie überschrieben.
+                if (vorbelegt.has(feature)) return;
+                let werte: Record<string, unknown> = {
+                    ...feature.attributes,
+                };
+                try {
+                    if ('getValues' in form)
+                        werte = { ...werte, ...form.getValues(feature) };
+                } catch {
+                    // Formular hat den Punkt noch nicht übernommen.
+                }
+                const neu: Record<string, string | number> = {};
+                if (werte.datum == null) neu.datum = Date.now();
+                if (
+                    !werte.kanton &&
+                    point.longitude != null &&
+                    point.latitude != null
+                ) {
+                    const kanton = findeKanton(point.longitude, point.latitude);
+                    if (kanton) neu.kanton = kanton;
+                }
+                if (!Object.keys(neu).length) {
+                    vorbelegt.add(feature);
+                    return;
+                }
+                // Im Punkt selbst speichern (überlebt ein Neuladen des
+                // Formulars) und im Formular anzeigen.
+                for (const [feld, wert] of Object.entries(neu)) {
+                    feature.setAttribute(feld, wert);
+                    if ('setValueForFieldName' in form) {
+                        if (form.features.includes(feature))
+                            void form.setValueForFieldName(feld, wert, [
+                                feature,
+                            ]);
+                    } else form.setValue(feld, wert);
+                }
+            },
+            { initial: true }
+        );
+    }
+
+    // Fehlersuch-Modus: Ablauf, Werte und Absenden des Formulars protokollieren.
+    function beobachteFormular() {
+        if (!debugAktiv) return;
+        const workflow = editorElement.current?.activeWorkflow;
+        const schluessel = workflow
+            ? `${workflow.type}/${String(workflow.stepId ?? '')}`
+            : 'kein Ablauf';
+        if (schluessel !== letzterAblauf.current) {
+            letzterAblauf.current = schluessel;
+            protokolliere(`Ablauf: ${schluessel}`);
+        }
+        const form = workflow?.data.viewModel.formViewModel;
+        if (!form || beobachtet.has(form)) return;
+        beobachtet.add(form);
+        type FormEreignis = {
+            fieldName?: string;
+            value?: unknown;
+            valid?: boolean;
+            results?: { invalidFields?: string[] }[];
+        };
+        const ereignisse = form as unknown as {
+            on(name: string, hoerer: (event: FormEreignis) => void): unknown;
+        };
+        ereignisse.on('value-change', (event) =>
+            protokolliere(
+                `Wert ${String(event.fieldName)} = ${JSON.stringify(
+                    event.value
+                )}`
+            )
+        );
+        ereignisse.on('submit', (event) => {
+            const ungueltig = [
+                ...new Set(
+                    (event.results ?? []).flatMap(
+                        (result) => result.invalidFields ?? []
+                    )
+                ),
+            ];
+            protokolliere(
+                `Absenden: gültig=${String(event.valid)}; ungültige Felder: ${
+                    ungueltig.join(', ') || 'keine'
+                }`
+            );
+        });
+    }
+
     function handleEditorReady() {
+        watchKanton();
+        beobachteFormular();
         editorHandle.current?.remove();
         const workflow = editorElement.current?.activeWorkflow;
         editorHandle.current = watch(
@@ -223,6 +926,62 @@ export default function MapView() {
         );
     }
 
+    // Editor aufklappen und einen laufenden Ablauf abbrechen.
+    async function openEditor() {
+        const editor = editorElement.current;
+        if (!editor) return null;
+        await mapElement.current?.closePopup();
+        if (editorExpand.current) editorExpand.current.expanded = true;
+        if (editor.activeWorkflow) await editor.cancelWorkflow();
+        return editor;
+    }
+
+    // Popup-Knopf "Bearbeiten / Kontrolle erfassen".
+    async function handlePopupAction(event: Event) {
+        const detail = (event as CustomEvent<{ action?: { id?: string } }>)
+            .detail;
+        if (detail?.action?.id !== 'bearbeiten') return;
+        const feature = mapElement.current?.popupElement?.selectedFeature;
+        if (!feature) return;
+        const editor = await openEditor();
+        await editor?.startUpdateWorkflowAtFeatureEdit(feature);
+    }
+
+    // Neuen Punkt am aktuellen GPS-Standort erfassen.
+    function handleGps() {
+        if (!navigator.geolocation) {
+            setStatus('gpsFehler');
+            return;
+        }
+        setStatus('gpsSuche');
+        navigator.geolocation.getCurrentPosition(
+            async (position) => {
+                const point = new Point({
+                    longitude: position.coords.longitude,
+                    latitude: position.coords.latitude,
+                });
+                await mapElement.current?.goTo({ target: point, zoom: 17 });
+                const editor = await openEditor();
+                await editor?.startCreateFeaturesWorkflowAtFeatureEdit({
+                    initialFeature: new Graphic({
+                        geometry: point,
+                        attributes: {
+                            datum: Date.now(),
+                            kanton: findeKanton(
+                                position.coords.longitude,
+                                position.coords.latitude
+                            ),
+                        },
+                        layer,
+                    }),
+                });
+                setStatus('gpsOk');
+            },
+            () => setStatus('gpsFehler'),
+            { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+        );
+    }
+
     // React 19 component events use onarcgis… (lowercase "a").
     async function handleViewReady() {
         const element = mapElement.current;
@@ -234,8 +993,42 @@ export default function MapView() {
         const { signal } = controller;
         try {
             await layer.load({ signal });
-            // Editor and chart use the same native ArcGIS selection manager.
-            // No custom rectangle/lasso selection or manual aggregation is needed.
+            // Leere Standardwerte ("") aus ArcGIS Online entfernen: In Datums-
+            // und Zahlenfeldern machen sie das Formular ungültig und lassen
+            // alle Bedingungen (Arcade) scheitern. Ohne Standardwert gilt "leer".
+            for (const field of layer.fields) {
+                if (field.defaultValue === '') field.defaultValue = null;
+            }
+            // Punkte in jedem Massstab zeigen.
+            layer.minScale = 0;
+            layer.maxScale = 0;
+            // Nach dem Laden nochmals setzen, damit Vorlagen und Formular sicher gelten.
+            updateLayerLabels(layer, language);
+
+            // Prüfen, ob der Layer alle Felder hat, die die App braucht.
+            const fehlend = [
+                ...new Set(alleFelder.map((field) => field.name)),
+            ].filter((name) => !layer.getField(name));
+            if (fehlend.length) {
+                setError('schemaFehler');
+                setStatusDetail(fehlend.join(', '));
+            }
+
+            // Die Karte erzeugt ihr Popup selbst; dort auf den Bearbeiten-Knopf hören.
+            popupHandle.current?.remove();
+            popupHandle.current = watch(
+                () => element.popupElement,
+                (popup) => {
+                    if (!popup || popup.dataset.bearbeiten) return;
+                    popup.dataset.bearbeiten = 'ja';
+                    popup.addEventListener(
+                        'arcgisTriggerAction',
+                        handlePopupAction
+                    );
+                },
+                { initial: true }
+            );
+
             const manager = element.selectionManager;
             if (!manager.sources.includes(layer)) manager.sources.add(layer);
             selectionHandle.current?.remove();
@@ -249,7 +1042,22 @@ export default function MapView() {
                 signal,
             });
             if (signal.aborted) return;
-            const extent = layer.timeInfo?.fullTimeExtent;
+            const timeProblem = mapConfig.showTimeBar
+                ? await ensureTimeInfo(layer, signal)
+                : null;
+            if (signal.aborted) return;
+            let extent = layer.timeInfo?.fullTimeExtent;
+            // Zeitschieber bis heute verlängern, damit neue Punkte sichtbar bleiben.
+            if (layer.timeInfo && extent?.start && extent?.end) {
+                const morgen = Date.now() + 86400000;
+                if (extent.end.getTime() < morgen) {
+                    extent = new TimeExtent({
+                        start: extent.start,
+                        end: new Date(morgen),
+                    });
+                    layer.timeInfo.fullTimeExtent = extent;
+                }
+            }
             if (
                 mapConfig.showTimeBar &&
                 extent?.start &&
@@ -263,7 +1071,7 @@ export default function MapView() {
                     count === 0
                         ? 'empty'
                         : mapConfig.showTimeBar
-                        ? 'noTime'
+                        ? timeProblem ?? 'noTime'
                         : 'ready'
                 );
             }
@@ -299,7 +1107,6 @@ export default function MapView() {
 
     return (
         <section className="map-section" aria-label={t('mapLabel')}>
-            {/* Map and controls are native web components, written directly in TSX. */}
             <arcgis-map
                 id="observations-map"
                 ref={mapElement}
@@ -313,7 +1120,26 @@ export default function MapView() {
                 <arcgis-zoom slot="top-left" />
                 <arcgis-home slot="top-left" />
                 <arcgis-locate slot="top-left" />
-                <arcgis-popup />
+                {mapConfig.showEditor && (
+                    <button
+                        type="button"
+                        slot="top-left"
+                        className="gps-button"
+                        onClick={handleGps}
+                        title={t('gpsErfassen')}
+                    >
+                        {t('gpsKnopf')}
+                    </button>
+                )}
+                <arcgis-expand
+                    slot="top-right"
+                    group="top-right"
+                    expandIcon="question"
+                    expandTooltip={t('hilfe')}
+                    collapseTooltip={t('collapse')}
+                >
+                    <Hilfe />
+                </arcgis-expand>
                 <arcgis-expand
                     slot="top-right"
                     group="top-right"
@@ -324,6 +1150,8 @@ export default function MapView() {
                 </arcgis-expand>
                 {mapConfig.showEditor && (
                     <arcgis-expand
+                        ref={editorExpand}
+                        mode="floating"
                         slot="top-right"
                         group="top-right"
                         expandIcon="pencil"
@@ -370,7 +1198,6 @@ export default function MapView() {
                         <p>{t('loading')}</p>
                     )}
                 </aside>
-                {/* Time Bar replaces the deprecated TimeSlider in SDK 5.2. */}
                 {fullTimeExtent && (
                     <arcgis-time-bar
                         slot="bottom-left"
@@ -392,11 +1219,13 @@ export default function MapView() {
                     </arcgis-time-bar>
                 )}
             </arcgis-map>
+            <DebugPanel />
             <p
                 className={`map-status${error ? ' map-status-error' : ''}`}
                 role={error ? 'alert' : 'status'}
             >
                 {t(error || status)}
+                {error && statusDetail ? ` ${statusDetail}` : ''}
             </p>
         </section>
     );
