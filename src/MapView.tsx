@@ -284,6 +284,15 @@ const mapConfig = {
     },
 
     dateField: 'datum',
+    // Wonach das Diagramm aufteilen kann (Auswahlliste über dem Diagramm).
+    diagrammFelder: [
+        { field: 'typ', labelKey: 'dTyp' },
+        { field: 'k1_gefunden', labelKey: 'dGefunden' },
+        { field: 'k1_zustand', labelKey: 'dZustand' },
+        { field: 'brut_typ', labelKey: 'dBrutTyp' },
+        { field: 'massnahme', labelKey: 'dMassnahme' },
+        { field: 'name', labelKey: 'dName' },
+    ],
     showEditor: true,
     showTimeBar: true,
 };
@@ -702,6 +711,136 @@ esriConfig.request.interceptors?.push({
     },
 });
 
+// SQL-Bedingung für eine Schule / Organisation (Apostrophe verdoppeln).
+function schulBedingung(name: string) {
+    return `name = '${name.replace(/'/g, "''")}'`;
+}
+
+// Name als Teil eines Dateinamens (ohne Umlaute und Sonderzeichen).
+function dateiTeil(name: string) {
+    return name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^A-Za-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 40);
+}
+
+// =====================================================================
+// Export als CSV (öffnet sich direkt in Excel)
+// =====================================================================
+
+async function alleDatenpunkte(layer: FeatureLayer, where = '1=1') {
+    const punkte: Graphic[] = [];
+    const seite = 1000;
+    for (let start = 0; ; start += seite) {
+        const query = layer.createQuery();
+        query.where = where;
+        query.outFields = ['*'];
+        query.returnGeometry = true;
+        query.outSpatialReference = { wkid: 4326 };
+        query.orderByFields = [layer.objectIdField];
+        query.start = start;
+        query.num = seite;
+        const result = await layer.queryFeatures(query);
+        punkte.push(...result.features);
+        if (!result.exceededTransferLimit && result.features.length < seite)
+            return punkte;
+        if (!result.features.length) return punkte;
+    }
+}
+
+function datumText(wert: unknown) {
+    if (wert == null || wert === '') return '';
+    const d = new Date(wert as number);
+    const zwei = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(
+        d.getDate()
+    )} ${zwei(d.getHours())}:${zwei(d.getMinutes())}`;
+}
+
+function csvZelle(wert: unknown) {
+    const text = wert == null ? '' : String(wert);
+    return /[;"\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+// Eine Zeile pro Datenpunkt; Kontrollen nebeneinander (k1_…, k2_…, k3_…),
+// dazu die Tage seit dem Aufstellen bzw. der letzten Kontrolle.
+function erstelleCsv(punkte: Graphic[], language: Language) {
+    const t = (key: string) => translate(language, key);
+    const text = (field: FieldDef, wert: unknown) => {
+        if (wert == null || wert === '') return '';
+        if (field.datum) return datumText(wert);
+        if (field.options) {
+            const option = field.options.find((o) => o.value === wert);
+            if (option?.label) return option.value; // Kanton als Kürzel
+            if (option) return optionLabel(option, t);
+        }
+        return wert;
+    };
+    const spalten: {
+        kopf: string;
+        wert: (a: Record<string, unknown>, g: Graphic) => unknown;
+    }[] = [];
+    for (const field of [...grundFelder, ...brutFelder])
+        spalten.push({
+            kopf: field.name,
+            wert: (a) => text(field, a[field.name]),
+        });
+    for (const k of kontrollen) {
+        for (const field of kontrollFelder(k.nr)) {
+            spalten.push({
+                kopf: field.name,
+                wert: (a) => text(field, a[field.name]),
+            });
+            if (field.datum)
+                spalten.push({
+                    kopf: `k${k.nr}_tage`,
+                    wert: (a) => {
+                        const jetzt = a[`k${k.nr}_datum`] as number | null;
+                        const davor = [
+                            a.datum,
+                            ...kontrollen
+                                .filter((x) => x.nr < k.nr)
+                                .map((x) => a[`k${x.nr}_datum`]),
+                        ]
+                            .filter((x) => x != null && x !== '')
+                            .pop() as number | undefined;
+                        return jetzt != null && davor != null
+                            ? Math.round((jetzt - davor) / 86400000)
+                            : '';
+                    },
+                });
+        }
+    }
+    spalten.push(
+        {
+            kopf: 'laengengrad',
+            wert: (_, g) =>
+                g.geometry?.type === 'point'
+                    ? (g.geometry as Point).longitude?.toFixed(6)
+                    : '',
+        },
+        {
+            kopf: 'breitengrad',
+            wert: (_, g) =>
+                g.geometry?.type === 'point'
+                    ? (g.geometry as Point).latitude?.toFixed(6)
+                    : '',
+        }
+    );
+    const zeilen = [
+        spalten.map((s) => s.kopf).join(';'),
+        ...punkte.map((g) =>
+            spalten
+                .map((s) => csvZelle(s.wert(g.attributes ?? {}, g)))
+                .join(';')
+        ),
+    ];
+    // BOM, damit Excel Umlaute richtig anzeigt.
+    return '\ufeff' + zeilen.join('\r\n');
+}
+
 // =====================================================================
 // Komponente
 // =====================================================================
@@ -720,16 +859,30 @@ export default function MapView() {
     const [beobachtet] = useState(() => new WeakSet<object>());
     const letzterAblauf = useRef('');
     const [chartModel, setChartModel] = useState<CategoryChartModel>();
+    const [diagrammFeld, setDiagrammFeld] = useState('typ');
+    // Filter nach Schule / Organisation ('' = alle).
+    const [schule, setSchule] = useState('');
+    const [schulen, setSchulen] = useState<string[]>([]);
     const [selectedIds, setSelectedIds] = useState<(number | string)[]>([]);
     const selectedCount = selectedIds.length;
     // One-way native query filter: chart updates must not clear the Editor selection.
     const chartFilter = useMemo(
         () => ({
             objectIds: selectedIds.length ? selectedIds : undefined,
+            // Punkte ohne Wert (z. B. Fallen bei "Art der Brutstätte") weglassen.
+            where: [
+                `${diagrammFeld} IS NOT NULL AND ${diagrammFeld} <> ''`,
+                schule ? schulBedingung(schule) : '',
+            ]
+                .filter(Boolean)
+                .join(' AND '),
         }),
-        [selectedIds]
+        [selectedIds, diagrammFeld, schule]
     );
     const [chartError, setChartError] = useState(false);
+    const diagrammAnfrage = useRef(0);
+    const ladeSchulenRef = useRef<(() => void) | null>(null);
+    const [exportLaeuft, setExportLaeuft] = useState(false);
     const [status, setStatus] = useState('loading');
     const [statusDetail, setStatusDetail] = useState('');
     const [error, setError] = useState('');
@@ -758,6 +911,7 @@ export default function MapView() {
             if (ok) {
                 setError('');
                 setStatus('gespeichert');
+                ladeSchulenRef.current?.();
             } else {
                 setError('speicherFehler');
                 setStatusDetail(text ?? '');
@@ -982,6 +1136,130 @@ export default function MapView() {
         );
     }
 
+    // Diagramm für das gewählte Feld (neu) aufbauen.
+    async function erstelleDiagramm(feld: string) {
+        const nummer = ++diagrammAnfrage.current;
+        try {
+            const model = await createModel({ layer, chartType: 'pieChart' });
+            model.category = feld;
+            // Farben wie auf der Karte nur beim Typ (dort gibt es sie).
+            model.colorMatch = feld === mapConfig.categoryRenderer.field;
+            model.chartTitleVisibility = false;
+            model.legendVisibility = true;
+            model.legendTitleVisibility = false;
+            model.legendPosition = 'right';
+            model.dataLabelsVisibility = false;
+            model.displayPercentageOnLegendItems = true;
+            model.dataLabelsInside = true;
+            model.displayPercentageOnDataLabel = true;
+            model.decimalPlaces = 0;
+            await model.update();
+            if (nummer !== diagrammAnfrage.current) return;
+            setChartError(false);
+            setChartModel(model);
+        } catch (cause) {
+            if (nummer !== diagrammAnfrage.current) return;
+            console.error('Could not create the category chart:', cause);
+            setChartError(true);
+        }
+    }
+
+    // Liste der Schulen / Organisationen aus den Daten holen.
+    async function ladeSchulen() {
+        try {
+            const query = layer.createQuery();
+            query.where = "name IS NOT NULL AND name <> ''";
+            query.outFields = ['name'];
+            query.returnDistinctValues = true;
+            query.returnGeometry = false;
+            const result = await layer.queryFeatures(query);
+            setSchulen(
+                [
+                    ...new Set(
+                        result.features
+                            .map((f) => String(f.attributes?.name ?? '').trim())
+                            .filter(Boolean)
+                    ),
+                ].sort((a, b) => a.localeCompare(b, 'de'))
+            );
+        } catch (cause) {
+            console.error('Schulen konnten nicht geladen werden:', cause);
+        }
+    }
+
+    // Nach dem Speichern neue Namen in die Liste aufnehmen (ohne aktiven Filter,
+    // sonst enthielte die Liste nur die gewählte Schule).
+    ladeSchulenRef.current = () => {
+        if (!schule) void ladeSchulen();
+    };
+
+    // Karte, Diagramm und Export auf eine Schule beschränken.
+    function handleSchule(name: string) {
+        setSchule(name);
+        layer.definitionExpression = name ? schulBedingung(name) : '';
+        setChartModel(undefined);
+        void erstelleDiagramm(diagrammFeld);
+        if (name) void zoomeAufSchule(name);
+    }
+
+    // Karte auf die Punkte der gewählten Schule zoomen.
+    async function zoomeAufSchule(name: string) {
+        try {
+            const query = layer.createQuery();
+            query.where = schulBedingung(name);
+            const { extent, count } = await layer.queryExtent(query);
+            if (!extent || !count) return;
+            await mapElement.current?.goTo(
+                count > 1
+                    ? extent.clone().expand(1.4)
+                    : { target: extent.center, zoom: 15 }
+            );
+        } catch (cause) {
+            console.error('Zoomen auf die Schule fehlgeschlagen:', cause);
+        }
+    }
+
+    function handleDiagrammFeld(feld: string) {
+        setDiagrammFeld(feld);
+        setChartModel(undefined);
+        void erstelleDiagramm(feld);
+    }
+
+    // Alle Datenpunkte als CSV herunterladen.
+    async function handleExport() {
+        setExportLaeuft(true);
+        setStatus('exportLaeuft');
+        try {
+            const punkte = await alleDatenpunkte(
+                layer,
+                schule ? schulBedingung(schule) : '1=1'
+            );
+            const csv = erstelleCsv(punkte, language);
+            const url = URL.createObjectURL(
+                new Blob([csv], { type: 'text/csv;charset=utf-8' })
+            );
+            const link = document.createElement('a');
+            link.href = url;
+            const teil = schule ? `${dateiTeil(schule)}_` : '';
+            link.download = `tigermuecke_${teil}${datumText(Date.now()).slice(
+                0,
+                10
+            )}.csv`;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setError('');
+            setStatus('exportFertig');
+            setStatusDetail(String(punkte.length));
+        } catch (cause) {
+            console.error('Export fehlgeschlagen:', cause);
+            setError('exportFehler');
+        } finally {
+            setExportLaeuft(false);
+        }
+    }
+
     // React 19 component events use onarcgis… (lowercase "a").
     async function handleViewReady() {
         const element = mapElement.current;
@@ -1075,29 +1353,8 @@ export default function MapView() {
                         : 'ready'
                 );
             }
-            try {
-                const model = await createModel({
-                    layer,
-                    chartType: 'pieChart',
-                });
-                model.category = mapConfig.categoryRenderer.field;
-                model.colorMatch = true; // Use the same category colors as the map.
-                model.chartTitleVisibility = false;
-                model.legendVisibility = true;
-                model.legendTitleVisibility = false;
-                model.legendPosition = 'right';
-                model.dataLabelsVisibility = false;
-                model.displayPercentageOnLegendItems = true;
-                model.dataLabelsInside = true;
-                model.displayPercentageOnDataLabel = true;
-                model.decimalPlaces = 0;
-                await model.update();
-                if (!signal.aborted) setChartModel(model);
-            } catch (cause) {
-                if (signal.aborted) return;
-                console.error('Could not create the category chart:', cause);
-                setChartError(true);
-            }
+            void ladeSchulen();
+            await erstelleDiagramm(diagrammFeld);
         } catch (cause) {
             if (signal.aborted) return;
             console.error('Could not load the feature layer:', cause);
@@ -1173,7 +1430,38 @@ export default function MapView() {
                     className="category-chart"
                     aria-label={t('chartTitle')}
                 >
+                    <label className="diagramm-wahl">
+                        {t('schuleFilter')}{' '}
+                        <select
+                            value={schule}
+                            onChange={(event) =>
+                                handleSchule(event.target.value)
+                            }
+                        >
+                            <option value="">{t('alleSchulen')}</option>
+                            {schulen.map((name) => (
+                                <option key={name} value={name}>
+                                    {name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
                     <h2>{t('chartTitle')}</h2>
+                    <label className="diagramm-wahl">
+                        {t('diagrammNach')}{' '}
+                        <select
+                            value={diagrammFeld}
+                            onChange={(event) =>
+                                handleDiagrammFeld(event.target.value)
+                            }
+                        >
+                            {mapConfig.diagrammFelder.map((option) => (
+                                <option key={option.field} value={option.field}>
+                                    {t(option.labelKey)}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
                     <p role="status">
                         {selectedCount > 0
                             ? t('chartSelected').replace(
@@ -1197,6 +1485,14 @@ export default function MapView() {
                     ) : (
                         <p>{t('loading')}</p>
                     )}
+                    <button
+                        type="button"
+                        className="export-button"
+                        onClick={handleExport}
+                        disabled={exportLaeuft}
+                    >
+                        {t(exportLaeuft ? 'exportLaeuft' : 'exportKnopf')}
+                    </button>
                 </aside>
                 {fullTimeExtent && (
                     <arcgis-time-bar
@@ -1224,7 +1520,7 @@ export default function MapView() {
                 className={`map-status${error ? ' map-status-error' : ''}`}
                 role={error ? 'alert' : 'status'}
             >
-                {t(error || status)}
+                {t(error || status).replace('{anzahl}', statusDetail)}
                 {error && statusDetail ? ` ${statusDetail}` : ''}
             </p>
         </section>

@@ -120,10 +120,10 @@
         "it": "Monitoraggio delle zanzare"
     },
     "chartTitle": {
-        "en": "Data points by type",
-        "de": "Datenpunkte nach Typ",
-        "fr": "Points par type",
-        "it": "Punti per tipo"
+        "de": "Diagramm",
+        "en": "Chart",
+        "fr": "Diagramme",
+        "it": "Grafico"
     },
     "typ": {
         "en": "What are you recording?",
@@ -610,5 +610,83 @@
         "en": "Saved.",
         "fr": "Enregistré.",
         "it": "Salvato."
+    },
+    "diagrammNach": {
+        "de": "Aufteilen nach",
+        "en": "Group by",
+        "fr": "Répartir par",
+        "it": "Suddividi per"
+    },
+    "dTyp": {
+        "de": "Typ",
+        "en": "Type",
+        "fr": "Type",
+        "it": "Tipo"
+    },
+    "dName": {
+        "de": "Name / Schule",
+        "en": "Name / school",
+        "fr": "Nom / école",
+        "it": "Nome / scuola"
+    },
+    "dBrutTyp": {
+        "de": "Art der Brutstätte",
+        "en": "Breeding site type",
+        "fr": "Type de gîte",
+        "it": "Tipo di focolaio"
+    },
+    "dMassnahme": {
+        "de": "Brutstätte entfernt / geleert?",
+        "en": "Breeding site removed / emptied?",
+        "fr": "Gîte supprimé / vidé ?",
+        "it": "Focolaio rimosso / svuotato?"
+    },
+    "exportKnopf": {
+        "de": "Daten exportieren (CSV)",
+        "en": "Export data (CSV)",
+        "fr": "Exporter les données (CSV)",
+        "it": "Esporta dati (CSV)"
+    },
+    "exportLaeuft": {
+        "de": "Export läuft…",
+        "en": "Exporting…",
+        "fr": "Export en cours…",
+        "it": "Esportazione…"
+    },
+    "exportFertig": {
+        "de": "{anzahl} Datenpunkte als CSV heruntergeladen.",
+        "en": "{anzahl} data points downloaded as CSV.",
+        "fr": "{anzahl} points téléchargés en CSV.",
+        "it": "{anzahl} punti scaricati come CSV."
+    },
+    "exportFehler": {
+        "de": "Export fehlgeschlagen.",
+        "en": "Export failed.",
+        "fr": "Échec de l’export.",
+        "it": "Esportazione non riuscita."
+    },
+    "dGefunden": {
+        "de": "Eier bzw. Mücken gefunden? (Kontrolle 1)",
+        "en": "Eggs or mosquitoes found? (check 1)",
+        "fr": "Œufs ou moustiques trouvés ? (contrôle 1)",
+        "it": "Uova o zanzare trovate? (controllo 1)"
+    },
+    "dZustand": {
+        "de": "Zustand der Falle (Kontrolle 1)",
+        "en": "Trap condition (check 1)",
+        "fr": "État du piège (contrôle 1)",
+        "it": "Stato della trappola (controllo 1)"
+    },
+    "schuleFilter": {
+        "de": "Schule / Organisation",
+        "en": "School / organisation",
+        "fr": "École / organisation",
+        "it": "Scuola / organizzazione"
+    },
+    "alleSchulen": {
+        "de": "Alle",
+        "en": "All",
+        "fr": "Toutes",
+        "it": "Tutte"
     }
 }

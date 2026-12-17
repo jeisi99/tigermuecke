@@ -239,3 +239,28 @@ arcgis-expand arcgis-editor {
     white-space: pre-wrap;
     word-break: break-word;
 }
+
+/* Auswahl und Export im Diagramm-Feld. */
+.diagramm-wahl {
+    display: block;
+    margin: 0 0 6px;
+    font-size: 13px;
+}
+.diagramm-wahl select {
+    font: inherit;
+    max-width: 100%;
+}
+.export-button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 6px 10px;
+    border: 1px solid #0072b2;
+    background: #0072b2;
+    color: white;
+    font: bold 13px Arial, sans-serif;
+    cursor: pointer;
+}
+.export-button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
