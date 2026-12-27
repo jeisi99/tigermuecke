@@ -501,7 +501,13 @@ function updateLayerLabels(layer: FeatureLayer, language: Language) {
 
 // Formular: beim Erfassen nur Grunddaten und Fotos, beim Bearbeiten
 // zusätzlich die Kontrollen.
-function setzeFormular(layer: FeatureLayer, language: Language, neu: boolean) {
+// punktDatum: Datum des Punkts; Kontrollen sind erst ab diesem Tag möglich.
+function setzeFormular(
+    layer: FeatureLayer,
+    language: Language,
+    neu: boolean,
+    punktDatum?: number | null
+) {
     const t = (key: string) => translate(language, key);
     const ausdruecke = createExpressionRegistry();
     const immer = ausdruecke.name('true');
@@ -518,6 +524,9 @@ function setzeFormular(layer: FeatureLayer, language: Language, neu: boolean) {
                 ? {
                       type: 'datetime-picker' as const,
                       includeTime: true,
+                      min: istKontrolldatum(field.name)
+                          ? tagesbeginn(punktDatum)
+                          : undefined,
                       max: endeHeute(),
                   }
                 : undefined,
@@ -674,6 +683,51 @@ function imZeitraum(
     if (datum == null || datum === '') return false;
     const zeit = new Date(datum as number).getTime();
     return zeit >= zeitraum.start.getTime() && zeit <= zeitraum.end.getTime();
+}
+
+// Beginn des Tages, an dem der Punkt aufgestellt bzw. gefunden wurde:
+// früheste erlaubte Zeit für Kontrollen.
+function tagesbeginn(datum: unknown) {
+    if (datum == null || datum === '') return undefined;
+    const tag = new Date(datum as number);
+    tag.setHours(0, 0, 0, 0);
+    return tag;
+}
+function setzeKontrollMinimum(layer: FeatureLayer, punktDatum: unknown) {
+    for (const gruppe of layer.formTemplate?.elements ?? []) {
+        if (gruppe.type !== 'group') continue;
+        for (const element of gruppe.elements ?? []) {
+            if (
+                element.type === 'field' &&
+                istKontrolldatum(element.fieldName) &&
+                element.input?.type === 'datetime-picker'
+            )
+                element.input.min = tagesbeginn(punktDatum);
+        }
+    }
+}
+function istKontrolldatum(feldname: string | null | undefined) {
+    return kontrollen.some((k) => feldname === `k${k.nr}_datum`);
+}
+
+// ArcGIS nennt die ungültigen Felder nicht immer: fehlende Pflichtfelder und
+// Daten ausserhalb des erlaubten Bereichs selbst suchen.
+function ungueltigeFelder(werte: Record<string, unknown>) {
+    const leer = (name: string) => werte[name] == null || werte[name] === '';
+    const frueh = tagesbeginn(werte[mapConfig.dateField])?.getTime();
+    const spaet = endeHeute().getTime();
+    return alleFelder
+        .filter((feld) => {
+            if (feld.typ && !feld.typ.includes(werte.typ as Typ)) return false;
+            if (leer(feld.name)) return !!feld.required;
+            if (!feld.datum) return false;
+            const zeit = new Date(werte[feld.name] as number).getTime();
+            return (
+                zeit > spaet ||
+                (istKontrolldatum(feld.name) && frueh != null && zeit < frueh)
+            );
+        })
+        .map((feld) => feld.name);
 }
 
 // Ende des heutigen Tages: späteste erlaubte Zeit für Datumsfelder.
@@ -1319,11 +1373,54 @@ export default function MapView() {
         gemerkt.add(form);
         (
             form as unknown as {
-                on(name: string, hoerer: () => void): unknown;
+                on(
+                    name: string,
+                    hoerer: (event: {
+                        fieldName?: string;
+                        value?: unknown;
+                    }) => void
+                ): unknown;
             }
-        ).on('value-change', () => {
+        ).on('value-change', (event) => {
             geaendert.current = true;
+            setError((alt) => (alt === 'eingabeFehler' ? '' : alt));
+            // Neues Punktdatum: Untergrenze der Kontrollen mitziehen.
+            if (event.fieldName === mapConfig.dateField)
+                setzeKontrollMinimum(layer, event.value);
         });
+        (
+            form as unknown as {
+                on(
+                    name: 'submit',
+                    hoerer: (event: {
+                        valid?: boolean;
+                        results?: {
+                            invalidFields?: string[];
+                            values?: Record<string, unknown>;
+                        }[];
+                    }) => void
+                ): unknown;
+            }
+        ).on('submit', (event) => {
+            if (event.valid !== false) return;
+            // Der Fehler kann in einer zugeklappten Kontrolle liegen: Feld nennen.
+            const ungueltig = new Set(
+                (event.results ?? []).flatMap((r) => [
+                    ...(r.invalidFields ?? []),
+                    ...ungueltigeFelder(r.values ?? {}),
+                ])
+            );
+            setError('eingabeFehler');
+            setStatusDetail([...ungueltig].map(feldBezeichnung).join('; '));
+        });
+    }
+
+    // Lesbarer Feldname, bei Kontrollen mit Nummer: "Kontrolle 2: Datum".
+    function feldBezeichnung(name: string) {
+        const def = alleFelder.find((feld) => feld.name === name);
+        const text = def ? t(def.labelKey) : name;
+        const nr = /^k(\d+)_/.exec(name)?.[1];
+        return nr ? `${t('kontrolle')} ${nr}: ${text}` : text;
     }
 
     // Anzeige des Fensters dem Stand der Erfassung anpassen.
@@ -1331,6 +1428,7 @@ export default function MapView() {
         ablaufHandle.current?.remove();
         const workflow = editorElement.current?.activeWorkflow;
         if (!workflow) {
+            setError((alt) => (alt === 'eingabeFehler' ? '' : alt));
             geaendert.current = false;
             setAblauf(null);
             return;
@@ -1436,7 +1534,7 @@ export default function MapView() {
     // Popup-Knopf "Bearbeiten / Kontrolle erfassen".
     bearbeitePunkt = async (punkt) => {
         const editor = await openEditor();
-        setzeFormular(layer, language, false);
+        setzeFormular(layer, language, false, punkt.attributes?.datum);
         geaendert.current = false;
         await editor?.startUpdateWorkflowAtFeatureEdit(punkt);
     };

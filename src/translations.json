@@ -270,10 +270,10 @@
         "it": "Data e ora"
     },
     "kDatumHint": {
-        "en": "For traps: collection / check date.",
-        "de": "Bei Fallen: Einsammel- bzw. Kontrolldatum.",
-        "fr": "Pour les pièges : date de relevé.",
-        "it": "Per le trappole: data di raccolta / controllo."
+        "en": "Date of the check: from the date of the point until today.",
+        "de": "Tag der Kontrolle: ab dem Datum des Punkts bis heute.",
+        "fr": "Jour du contrôle : de la date du point jusqu’à aujourd’hui.",
+        "it": "Giorno del controllo: dalla data del punto fino a oggi."
     },
     "zustand": {
         "en": "Trap condition",
@@ -790,5 +790,11 @@
         "en": "No data points for this selection (school and period).",
         "fr": "Aucun point pour cette sélection (école et période).",
         "it": "Nessun punto per questa selezione (scuola e periodo)."
+    },
+    "eingabeFehler": {
+        "de": "Nicht gespeichert. Bitte die Eingaben prüfen.",
+        "en": "Not saved. Please check your entries.",
+        "fr": "Non enregistré. Veuillez vérifier la saisie.",
+        "it": "Non salvato. Controllare i dati inseriti."
     }
 }

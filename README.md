@@ -24,7 +24,7 @@ Auch lokal schreibt die App in den echten Layer. Testpunkte erscheinen sofort be
 -   Neuen Punkt erfassen: Stift-Knopf → Typ wählen → auf die Karte tippen, oder am eigenen Standort mit „+ GPS“. Pro Erfassung entsteht ein Punkt, Fotos lassen sich direkt anhängen.
 -   Drei Typen: Brutstätte, Eifalle, Falle für adulte Mücken. Das Formular zeigt je nach Typ nur die passenden Felder. Ein Datum in der Zukunft ist nicht möglich.
 -   Der Kanton wird aus dem Standort ermittelt (Grenzen in `src/kantone.json`, BFS/swisstopo 2024 über das npm-Paket swiss-maps).
--   Kontrollen nach ca. 5, 10 und 15 Tagen: Punkt antippen → „Bearbeiten / Kontrolle erfassen“.
+-   Kontrollen nach ca. 5, 10 und 15 Tagen: Punkt antippen → „Bearbeiten / Kontrolle erfassen“. Das Kontrolldatum liegt zwischen dem Datum des Punkts und heute.
 -   Popup mit Expositions- bzw. Fangdauer pro Kontrolle und Fotos.
 -   Suche nach Strassen und Orten (swisstopo, api3.geo.admin.ch).
 -   Zeitschieber und Schulfilter für Karte, Diagramm und Export.

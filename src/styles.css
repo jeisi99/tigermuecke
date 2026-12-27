@@ -130,11 +130,6 @@ arcgis-time-bar {
     }
 }
 
-/* Leave room for the chart below the Editor when both panels are open. */
-arcgis-editor {
-    max-height: max(180px, calc(100dvh - 470px));
-    overflow: auto;
-}
 @media (max-width: 700px) {
     .category-chart {
         margin-bottom: 65px;
@@ -257,8 +252,11 @@ arcgis-editor {
     background: white;
 }
 .editor-rahmen arcgis-editor {
+    /* Füllt das Fenster unter der Kopfzeile ganz aus. */
     flex: 1;
     min-height: 0;
+    max-height: none;
+    overflow: auto;
 }
 .fenster-kopf {
     display: flex;
