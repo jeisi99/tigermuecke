@@ -784,5 +784,11 @@
         "en": "Now tap the location of the point on the map.",
         "fr": "Touchez maintenant l’emplacement du point sur la carte.",
         "it": "Ora tocca sulla mappa la posizione del punto."
+    },
+    "keineDaten": {
+        "de": "Für diese Auswahl (Schule und Zeitraum) sind keine Datenpunkte vorhanden.",
+        "en": "No data points for this selection (school and period).",
+        "fr": "Aucun point pour cette sélection (école et période).",
+        "it": "Nessun punto per questa selezione (scuola e periodo)."
     }
 }

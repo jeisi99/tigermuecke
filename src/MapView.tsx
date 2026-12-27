@@ -1637,19 +1637,36 @@ export default function MapView() {
 
     // Alle Fotos (der gewählten Schule) als ZIP herunterladen, zusammen mit
     // einer CSV, deren Spalte "fotos" die Dateinamen pro Punkt enthält.
+    // Teil des Dateinamens: Schule und Zeitraum, z. B.
+    // "Gymnasium_Muster_2026-06-01_bis_2026-08-31_".
+    function exportNamensteil() {
+        const tag = (datum: Date) => datumText(datum.getTime()).slice(0, 10);
+        return [
+            schule ? dateiTeil(schule) : '',
+            zeitraum ? `${tag(zeitraum.start)}_bis_${tag(zeitraum.end)}` : '',
+        ]
+            .filter(Boolean)
+            .map((teil) => `${teil}_`)
+            .join('');
+    }
+
+    // Datenpunkte für beide Exporte: gewählte Schule und Zeitraum des
+    // Zeitschiebers (Datum des Aufstellens bzw. Fundes), also was die Karte zeigt.
+    async function punkteFuerExport() {
+        const punkte = await alleDatenpunkte(
+            layer,
+            schule ? schulBedingung(schule) : '1=1'
+        );
+        return punkte.filter((p) => imZeitraum(p.attributes?.datum, zeitraum));
+    }
+
     async function handleFotoExport() {
         setExportLaeuft(true);
         setError('');
         setStatus('fotoExportLaeuft');
         setStatusDetail('');
         try {
-            // Nur Punkte im Zeitraum des Zeitschiebers (Datum Aufstellen/Fund).
-            const punkte = (
-                await alleDatenpunkte(
-                    layer,
-                    schule ? schulBedingung(schule) : '1=1'
-                )
-            ).filter((p) => imZeitraum(p.attributes?.datum, zeitraum));
+            const punkte = await punkteFuerExport();
             const ids = punkte.map((p) => p.getObjectId() as number);
             const infos: Record<string, { url?: string; name?: string }[]> = {};
             for (let i = 0; i < ids.length; i += 100) {
@@ -1708,18 +1725,7 @@ export default function MapView() {
             );
             // Fotos sind schon komprimiert: nur verpacken (schneller).
             const zip = zipSync(dateien, { level: 0 });
-            const teil = [
-                schule ? dateiTeil(schule) : '',
-                zeitraum
-                    ? `${datumText(zeitraum.start.getTime()).slice(
-                          0,
-                          10
-                      )}_bis_${datumText(zeitraum.end.getTime()).slice(0, 10)}`
-                    : '',
-            ]
-                .filter(Boolean)
-                .map((t) => `${t}_`)
-                .join('');
+            const teil = exportNamensteil();
             herunterladen(
                 zip,
                 'application/zip',
@@ -1738,22 +1744,25 @@ export default function MapView() {
         }
     }
 
-    // Alle Datenpunkte als CSV herunterladen.
+    // Datenpunkte als CSV herunterladen.
     async function handleExport() {
         setExportLaeuft(true);
+        setError('');
         setStatus('exportLaeuft');
+        setStatusDetail('');
         try {
-            const punkte = await alleDatenpunkte(
-                layer,
-                schule ? schulBedingung(schule) : '1=1'
-            );
+            const punkte = await punkteFuerExport();
+            if (!punkte.length) {
+                setStatus('keineDaten');
+                return;
+            }
             const csv = erstelleCsv(punkte, language);
             const url = URL.createObjectURL(
                 new Blob([csv], { type: 'text/csv;charset=utf-8' })
             );
             const link = document.createElement('a');
             link.href = url;
-            const teil = schule ? `${dateiTeil(schule)}_` : '';
+            const teil = exportNamensteil();
             link.download = `tigermuecke_${teil}${datumText(Date.now()).slice(
                 0,
                 10
