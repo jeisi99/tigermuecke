@@ -115,7 +115,7 @@ arcgis-time-bar {
 }
 .category-chart arcgis-chart {
     display: block;
-    height: 220px;
+    height: 170px;
     width: 100%;
 }
 @media (max-width: 700px) {
@@ -193,24 +193,6 @@ arcgis-editor {
     gap: 10px;
 }
 
-/* Grösseres Fenster zum Erfassen und Bearbeiten. */
-arcgis-expand arcgis-editor {
-    width: min(460px, calc(100vw - 90px));
-    height: calc(100vh - 230px);
-    max-height: 1000px;
-}
-/* Auf dem Handy: halbe Höhe, damit die Karte zum Antippen sichtbar bleibt. */
-@media (max-width: 600px) {
-    arcgis-expand arcgis-editor {
-        width: calc(100vw - 70px);
-        height: 46vh;
-    }
-    /* Das Diagramm braucht auf dem Handy zu viel Platz. */
-    .category-chart {
-        display: none;
-    }
-}
-
 /* Fehlersuch-Modus (nur mit ?debug in der Adresse). */
 .debug-panel {
     position: fixed;
@@ -263,4 +245,207 @@ arcgis-expand arcgis-editor {
 .export-button:disabled {
     opacity: 0.6;
     cursor: wait;
+}
+
+/* Erfassen-Fenster mit Kopfzeile und Schliessen-Knopf. */
+.editor-rahmen {
+    display: flex;
+    flex-direction: column;
+    width: min(460px, calc(100vw - 90px));
+    height: calc(100vh - 230px);
+    max-height: 1000px;
+    background: white;
+}
+.editor-rahmen arcgis-editor {
+    flex: 1;
+    min-height: 0;
+}
+.fenster-kopf {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid #ddd;
+    background: #f4f6f8;
+    font-size: 13px;
+}
+.fenster-kopf button {
+    border: 1px solid #9aa5b1;
+    background: white;
+    padding: 3px 8px;
+    font: 13px Arial, sans-serif;
+    cursor: pointer;
+}
+.fenster-kopf.verschiebbar {
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+}
+
+/* Auswertungsfenster: nie höher als der Platz unter den Knöpfen oben rechts. */
+.category-chart {
+    max-height: calc(100vh - 300px);
+    overflow: auto;
+    padding: 0 !important;
+}
+.category-chart .auswertung-inhalt {
+    padding: 10px 12px 12px;
+}
+.category-chart.eingeklappt {
+    width: auto;
+}
+.export-button-zweit {
+    background: white;
+    color: #0072b2;
+    margin-top: 6px;
+}
+
+/* Ortssuche oben links. */
+.ortssuche {
+    width: min(320px, calc(100vw - 90px));
+    padding: 8px;
+    background: white;
+}
+.ortssuche input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    font: 14px Arial, sans-serif;
+}
+.ortssuche ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    max-height: 40vh;
+    overflow: auto;
+}
+.ortssuche li button {
+    width: 100%;
+    text-align: left;
+    padding: 6px 8px;
+    border: none;
+    border-bottom: 1px solid #eee;
+    background: white;
+    font: 13px Arial, sans-serif;
+    cursor: pointer;
+}
+.ortssuche li button:hover,
+.ortssuche li button:focus-visible {
+    background: #eef5fb;
+}
+.ortssuche-fehler {
+    margin: 6px 0 0;
+    color: #a00;
+    font-size: 12px;
+}
+
+/* Gewähltes Von- und Bis-Datum im Zeitschieber (feste Breite, damit die
+   Linie beim Schieben nicht springt). */
+.zeit-datum {
+    min-width: 80px;
+    text-align: center;
+    white-space: nowrap;
+    font: bold 14px Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Handy: Fenster kleiner, damit die Karte zum Antippen frei bleibt. */
+@media (max-width: 600px) {
+    .editor-rahmen {
+        width: calc(100vw - 70px);
+        height: 42vh;
+    }
+    .category-chart {
+        display: none;
+    }
+}
+
+/* Handy: Zeitschieber über die ganze Breite, damit beide Daten Platz haben. */
+@media (max-width: 600px) {
+    arcgis-time-bar {
+        width: calc(100vw - 30px);
+        max-width: none;
+    }
+    .zeit-datum {
+        min-width: 72px;
+        font-size: 13px;
+    }
+}
+
+/* Startansicht des Erfassen-Fensters: drei Knöpfe, sonst nichts. */
+.editor-rahmen.nur-start {
+    height: auto;
+    width: min(320px, calc(100vw - 90px));
+}
+.editor-rahmen .versteckt {
+    display: none;
+}
+.erfassen-start {
+    padding: 12px;
+    font: 14px Arial, sans-serif;
+}
+.erfassen-start p {
+    margin: 0 0 8px;
+}
+.erfassen-start button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border: 1px solid #9aa5b1;
+    background: white;
+    font: bold 14px Arial, sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+.erfassen-start button:hover,
+.erfassen-start button:focus-visible {
+    background: #eef5fb;
+}
+.farbpunkt {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+}
+.erfassen-start .erfassen-hinweis {
+    margin: 4px 0 0;
+    color: #555;
+    font-size: 12px;
+}
+.setzen-hinweis {
+    margin: 0;
+    padding: 12px;
+    font: bold 14px Arial, sans-serif;
+}
+
+/* Liste unter dem Diagramm. */
+.anteile {
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+    font: 13px/1.3 Arial, sans-serif;
+}
+.anteile li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+}
+.anteil-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.anteile strong {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+/* Platz für die Meldung "Keine Daten zum Anzeigen verfügbar". */
+.category-chart arcgis-chart.ohne-daten {
+    height: 240px;
 }

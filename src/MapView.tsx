@@ -9,8 +9,8 @@ import Graphic from '@arcgis/core/Graphic.js';
 import Point from '@arcgis/core/geometry/Point.js';
 import PopupTemplate from '@arcgis/core/PopupTemplate.js';
 import TextContent from '@arcgis/core/popup/content/TextContent.js';
+import CustomContent from '@arcgis/core/popup/content/CustomContent.js';
 import AttachmentsContent from '@arcgis/core/popup/content/AttachmentsContent.js';
-import ActionButton from '@arcgis/core/support/actions/ActionButton.js';
 import UniqueValueRenderer from '@arcgis/core/renderers/UniqueValueRenderer.js';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
 import TimeExtent from '@arcgis/core/time/TimeExtent.js';
@@ -22,6 +22,8 @@ import '@arcgis/charts-components/components/arcgis-chart';
 type CategoryChartModel = Awaited<ReturnType<typeof createModel<'pieChart'>>>;
 import { useTranslation, translate, Language } from './i18n';
 import Hilfe from './Hilfe';
+import Ortssuche, { Treffer } from './Ortssuche';
+import { zipSync, strToU8 } from 'fflate';
 import { findeKanton } from './kanton';
 import { debugAktiv, protokolliere } from './debug';
 import DebugPanel from './DebugPanel';
@@ -40,6 +42,7 @@ import '@arcgis/map-components/components/arcgis-time-bar-slider';
 import type { ArcgisMap } from '@arcgis/map-components/components/arcgis-map';
 import type { ArcgisEditor } from '@arcgis/map-components/components/arcgis-editor';
 import type { ArcgisExpand } from '@arcgis/map-components/components/arcgis-expand';
+import type { ArcgisTimeBar } from '@arcgis/map-components/components/arcgis-time-bar';
 
 // =====================================================================
 // DATENMODELL
@@ -346,6 +349,9 @@ function optionLabel(option: Option | undefined, t: (key: string) => string) {
 // Karte, Formular und Popup an die Sprache anpassen
 // =====================================================================
 
+// Wird vom Knopf "Bearbeiten" im Popup aufgerufen (setzt die Komponente).
+let bearbeitePunkt: ((punkt: Graphic) => void) | null = null;
+
 function updateLayerLabels(layer: FeatureLayer, language: Language) {
     const t = (key: string) => translate(language, key);
     const formatDate = (value: unknown) =>
@@ -385,27 +391,6 @@ function updateLayerLabels(layer: FeatureLayer, language: Language) {
             });
     }
 
-    // Symbole nach Typ.
-    const renderer = mapConfig.categoryRenderer;
-    layer.renderer = new UniqueValueRenderer({
-        field: renderer.field,
-        defaultLabel: t(renderer.defaultLabelKey),
-        defaultSymbol: new SimpleMarkerSymbol({
-            color: renderer.defaultColor,
-            size: 10,
-            outline: { color: 'white', width: 1 },
-        }),
-        uniqueValueInfos: renderer.values.map((category) => ({
-            value: category.value,
-            label: t(category.labelKey),
-            symbol: new SimpleMarkerSymbol({
-                color: category.color,
-                size: 11,
-                outline: { color: 'white', width: 1 },
-            }),
-        })),
-    });
-
     // Vorlagen: beim Erfassen auf der Karte zuerst den Typ wählen.
     layer.templates = options.typ.map(
         (option) =>
@@ -421,13 +406,6 @@ function updateLayerLabels(layer: FeatureLayer, language: Language) {
     // ---------- Popup ----------
     layer.popupTemplate = new PopupTemplate({
         outFields: ['*'],
-        actions: [
-            new ActionButton({
-                id: 'bearbeiten',
-                title: t('bearbeiten'),
-                icon: 'pencil',
-            }),
-        ],
         title: (event) => {
             const a = event.graphic.attributes ?? {};
             const typ = formatValue(grundFelder[0], a.typ);
@@ -494,18 +472,37 @@ function updateLayerLabels(layer: FeatureLayer, language: Language) {
                 : `<p>${escapeHtml(t('keineKontrolle'))}</p>`;
 
             return [
+                // Gut sichtbarer Knopf zum Bearbeiten.
+                new CustomContent({
+                    creator: () => {
+                        const knopf = document.createElement('button');
+                        knopf.type = 'button';
+                        knopf.textContent = t('bearbeiten');
+                        knopf.style.cssText =
+                            'width:100%;min-height:44px;padding:8px;border:0;' +
+                            'background:#0072b2;color:#fff;cursor:pointer;' +
+                            'font:bold 14px Arial,sans-serif';
+                        knopf.onclick = () => bearbeitePunkt?.(event.graphic);
+                        return knopf;
+                    },
+                }),
                 new TextContent({
                     text: `<table class="esri-widget__table">${grund}</table>
                         <h3>${escapeHtml(t('kontrollen'))}</h3>
-                        ${kontrollTabelle}
-                        <p><em>${escapeHtml(t('bearbeitenHinweis'))}</em></p>`,
+                        ${kontrollTabelle}`,
                 }),
                 new AttachmentsContent({ displayType: 'preview' }),
             ];
         },
     });
 
-    // ---------- Formular ----------
+    setzeFormular(layer, language, false);
+}
+
+// Formular: beim Erfassen nur Grunddaten und Fotos, beim Bearbeiten
+// zusätzlich die Kontrollen.
+function setzeFormular(layer: FeatureLayer, language: Language, neu: boolean) {
+    const t = (key: string) => translate(language, key);
     const ausdruecke = createExpressionRegistry();
     const immer = ausdruecke.name('true');
     const fieldElement = (field: FieldDef) => {
@@ -516,6 +513,14 @@ function updateLayerLabels(layer: FeatureLayer, language: Language) {
             fieldName: field.name,
             label: t(field.labelKey),
             hint: field.hintKey ? t(field.hintKey) : undefined,
+            // Datum mit Uhrzeit, höchstens heute (keine Daten in der Zukunft).
+            input: field.datum
+                ? {
+                      type: 'datetime-picker' as const,
+                      includeTime: true,
+                      max: endeHeute(),
+                  }
+                : undefined,
             visibilityExpression: sichtbarName,
             requiredExpression: field.required
                 ? sichtbarName ?? immer
@@ -540,11 +545,6 @@ function updateLayerLabels(layer: FeatureLayer, language: Language) {
         title: t(mapConfig.layerTitleKey),
         elements: [
             {
-                type: 'text',
-                textFormat: 'markdown',
-                text: t('formularHinweis'),
-            },
-            {
                 type: 'group',
                 label: t('grunddaten'),
                 initialState: 'expanded',
@@ -557,7 +557,7 @@ function updateLayerLabels(layer: FeatureLayer, language: Language) {
                 initialState: 'expanded',
                 elements: brutFelder.map(fieldElement),
             },
-            ...kontrollen.map((k) => ({
+            ...(neu ? [] : kontrollen).map((k) => ({
                 type: 'group' as const,
                 label: t('kontrolleTitel')
                     .replace('{nr}', String(k.nr))
@@ -567,9 +567,120 @@ function updateLayerLabels(layer: FeatureLayer, language: Language) {
                 initialState: 'collapsed' as const,
                 elements: kontrollFelder(k.nr).map(fieldElement),
             })),
+            {
+                type: 'attachment',
+                label: t('fotos'),
+                description: t('fotosHinweis'),
+                input: {
+                    type: 'attachment',
+                    attachmentAssociationType: 'any',
+                    inputTypes: [{ type: 'image' }],
+                },
+            },
         ],
+        supportsAttachmentElements: true,
         expressionInfos: ausdruecke.infos(),
     });
+}
+
+// Farbpalette für Punkte und Diagramm (gut unterscheidbar, farbenblind-tauglich).
+const palette = [
+    '#0072B2',
+    '#E69F00',
+    '#009E73',
+    '#CC79A7',
+    '#56B4E9',
+    '#D55E00',
+    '#F0E442',
+    '#332288',
+    '#999933',
+    '#882255',
+    '#44AA99',
+    '#000000',
+];
+
+// Punkte nach dem Feld einfärben, das im Diagramm gewählt ist. So haben
+// Karte, Legende und Diagramm dieselben Farben.
+function setzeRenderer(
+    layer: FeatureLayer,
+    feld: string,
+    language: Language,
+    schulen: string[]
+) {
+    const t = (key: string) => translate(language, key);
+    const typ = mapConfig.categoryRenderer;
+    let werte: { value: string; label: string; color: string }[];
+    if (feld === typ.field) {
+        werte = typ.values.map((v) => ({
+            value: v.value,
+            label: t(v.labelKey),
+            color: v.color,
+        }));
+    } else {
+        const def = alleFelder.find((f) => f.name === feld);
+        const liste = def?.options
+            ? def.options.map((o) => ({
+                  value: o.value,
+                  label: optionLabel(o, t) as string,
+              }))
+            : schulen.map((name) => ({ value: name, label: name }));
+        werte = liste.map((w, i) => ({
+            ...w,
+            color: palette[i % palette.length],
+        }));
+    }
+    layer.renderer = new UniqueValueRenderer({
+        field: feld,
+        defaultLabel: t('ohneWert'),
+        defaultSymbol: new SimpleMarkerSymbol({
+            color: [160, 160, 160, 0.6],
+            size: 7,
+            outline: { color: 'white', width: 0.5 },
+        }),
+        uniqueValueInfos: werte.map((w) => ({
+            value: w.value,
+            label: w.label,
+            symbol: new SimpleMarkerSymbol({
+                color: w.color,
+                size: 11,
+                outline: { color: 'white', width: 1 },
+            }),
+        })),
+    });
+}
+
+// Farbe für das Diagramm, voll deckend: [r, g, b, 255].
+function deckendeFarbe(
+    farbe: { r: number; g: number; b: number } | null | undefined
+): [number, number, number, number] {
+    return farbe ? [farbe.r, farbe.g, farbe.b, 255] : [160, 160, 160, 255];
+}
+
+// Gewähltes Datum im Zeitschieber, z. B. "28.8.2026".
+function datumKurz(datum: Date, language: Language) {
+    return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric',
+    }).format(datum);
+}
+
+// Liegt ein Datum im Zeitraum des Zeitschiebers? Ohne Zeitraum: immer ja.
+function imZeitraum(
+    datum: unknown,
+    zeitraum: { start: Date; end: Date } | null
+) {
+    if (!zeitraum) return true;
+    if (datum == null || datum === '') return false;
+    const zeit = new Date(datum as number).getTime();
+    return zeit >= zeitraum.start.getTime() && zeit <= zeitraum.end.getTime();
+}
+
+// Ende des heutigen Tages: späteste erlaubte Zeit für Datumsfelder.
+function endeHeute() {
+    const d = new Date();
+    d.setHours(23, 59, 59, 999);
+    return d;
 }
 
 // Aktiviert die Zeit über das Datumsfeld, auch wenn das in ArcGIS Online
@@ -616,6 +727,10 @@ let meldeSpeichern: SpeicherMeldung | null = null;
 type EditResult = {
     success?: boolean;
     error?: { code?: number; description?: string };
+};
+type EditsEreignis = {
+    addedFeatures: { error?: unknown }[];
+    updatedFeatures: { error?: unknown }[];
 };
 // Neue Punkte vor dem Senden ergänzen: fehlt das Datum, gilt "jetzt";
 // fehlt der Kanton, wird er aus dem Standort bestimmt. So muss das
@@ -766,7 +881,11 @@ function csvZelle(wert: unknown) {
 
 // Eine Zeile pro Datenpunkt; Kontrollen nebeneinander (k1_…, k2_…, k3_…),
 // dazu die Tage seit dem Aufstellen bzw. der letzten Kontrolle.
-function erstelleCsv(punkte: Graphic[], language: Language) {
+function erstelleCsv(
+    punkte: Graphic[],
+    language: Language,
+    fotos?: Map<number, string[]>
+) {
     const t = (key: string) => translate(language, key);
     const text = (field: FieldDef, wert: unknown) => {
         if (wert == null || wert === '') return '';
@@ -829,6 +948,12 @@ function erstelleCsv(punkte: Graphic[], language: Language) {
                     : '',
         }
     );
+    if (fotos)
+        spalten.push({
+            kopf: 'fotos',
+            wert: (_, g) =>
+                (fotos.get(g.getObjectId() as number) ?? []).join(', '),
+        });
     const zeilen = [
         spalten.map((s) => s.kopf).join(';'),
         ...punkte.map((g) =>
@@ -850,12 +975,12 @@ export default function MapView() {
     const mapElement = useRef<ArcgisMap>(null);
     const editorElement = useRef<ArcgisEditor>(null);
     const editorExpand = useRef<ArcgisExpand>(null);
-    const popupHandle = useRef<{ remove(): void } | null>(null);
     const request = useRef<AbortController | null>(null);
     const selectionHandle = useRef<{ remove(): void } | null>(null);
     const editorHandle = useRef<{ remove(): void } | null>(null);
     const kantonHandle = useRef<{ remove(): void } | null>(null);
     const [vorbelegt] = useState(() => new WeakSet<object>());
+    const [gemerkt] = useState(() => new WeakSet<object>());
     const [beobachtet] = useState(() => new WeakSet<object>());
     const letzterAblauf = useRef('');
     const [chartModel, setChartModel] = useState<CategoryChartModel>();
@@ -883,6 +1008,36 @@ export default function MapView() {
     const diagrammAnfrage = useRef(0);
     const ladeSchulenRef = useRef<(() => void) | null>(null);
     const [exportLaeuft, setExportLaeuft] = useState(false);
+    const sucheExpand = useRef<ArcgisExpand>(null);
+    // Läuft im Editor gerade eine Erfassung oder Bearbeitung? Sonst zeigt das
+    // Fenster nur die drei Knöpfe zum Erfassen.
+    // "setzen": Typ ist gewählt, der Punkt fehlt noch auf der Karte.
+    const [ablauf, setAblauf] = useState<
+        'setzen' | 'neu' | 'bearbeiten' | null
+    >(null);
+    const ablaufHandle = useRef<{ remove(): void } | null>(null);
+    const kopfBeobachter = useRef<MutationObserver | null>(null);
+    const sprache = useRef(language);
+    useEffect(() => {
+        sprache.current = language;
+    }, [language]);
+    // Wurde im Formular etwas geändert? (für die Rückfrage beim Schliessen)
+    const geaendert = useRef(false);
+    const editsHandle = useRef<{ remove(): void } | null>(null);
+    // Auswertungsfenster: offen/zu und verschoben um (x, y) Pixel.
+    const [auswertungOffen, setAuswertungOffen] = useState(true);
+    const [fensterPos, setFensterPos] = useState({ x: 0, y: 0 });
+    const ziehen = useRef<{
+        px: number;
+        py: number;
+        x: number;
+        y: number;
+    } | null>(null);
+    // Gewählter Zeitraum des Zeitschiebers.
+    const [zeitraum, setZeitraum] = useState<{ start: Date; end: Date } | null>(
+        null
+    );
+    const zeitschieber = useRef<ArcgisTimeBar>(null);
     const [status, setStatus] = useState('loading');
     const [statusDetail, setStatusDetail] = useState('');
     const [error, setError] = useState('');
@@ -906,6 +1061,22 @@ export default function MapView() {
     useEffect(() => {
         updateLayerLabels(layer, language);
     }, [layer, language]);
+    // Punktfarben nach dem gewählten Diagramm-Feld (auch bei neuer Sprache
+    // oder wenn neue Schulen dazukommen).
+    useEffect(() => {
+        setzeRenderer(layer, diagrammFeld, language, schulen);
+    }, [layer, diagrammFeld, language, schulen]);
+    // Diagramm neu aufbauen, wenn sich Beschriftungen oder Schulen ändern:
+    // Farben und Namen der Stücke sind im Diagramm fest vorgegeben.
+    // Liste unter dem Diagramm: Farbe, Name und Anteil jedes Stücks.
+    const [anteile, setAnteile] = useState<
+        { id: string; name: string; farbe: string; prozent: number }[]
+    >([]);
+    const [ohneDaten, setOhneDaten] = useState(false);
+    const diagrammRef = useRef<(() => void) | null>(null);
+    useEffect(() => {
+        if (layer.loaded) diagrammRef.current?.();
+    }, [layer, language, schulen]);
     useEffect(() => {
         meldeSpeichern = (ok, text) => {
             if (ok) {
@@ -926,7 +1097,10 @@ export default function MapView() {
             request.current?.abort();
             selectionHandle.current?.remove();
             editorHandle.current?.remove();
-            popupHandle.current?.remove();
+            editsHandle.current?.remove();
+            ablaufHandle.current?.remove();
+            kopfBeobachter.current?.disconnect();
+            kopfBeobachter.current = null;
             kantonHandle.current?.remove();
         },
         []
@@ -1057,7 +1231,176 @@ export default function MapView() {
         });
     }
 
+    // Beim Erstellen nur einen Punkt auf einmal zulassen.
+    function begrenzeAufEinenPunkt() {
+        const workflow = editorElement.current?.activeWorkflow;
+        if (workflow?.type !== 'create-features') return;
+        const info = workflow.data.creationInfo;
+        if (info && info.maxFeatures !== 1)
+            workflow.data.creationInfo = { ...info, maxFeatures: 1 };
+    }
+
+    // Fenster schliessen und die Erfassung abbrechen. Ist schon ein Punkt
+    // gesetzt oder etwas geändert, vorher nachfragen.
+    async function schliesseEditor() {
+        const editor = editorElement.current;
+        const workflow = editor?.activeWorkflow;
+        if (editor && workflow) {
+            const ungespeichert =
+                workflow.type === 'create-features'
+                    ? workflow.numPendingFeatures > 0
+                    : geaendert.current;
+            if (ungespeichert && !window.confirm(t('verwerfenFrage'))) return;
+            await editor.cancelWorkflow({ force: true });
+        }
+        if (editorExpand.current) editorExpand.current.expanded = false;
+    }
+
+    // Einen neuen Punkt dieses Typs erfassen: danach auf die Karte tippen.
+    async function starteErfassung(typ: string) {
+        const editor = await openEditor();
+        const nr = options.typ.findIndex((option) => option.value === typ);
+        const template = layer.templates?.[nr];
+        if (!editor || !template) return;
+        setzeFormular(layer, language, true);
+        // Datum "jetzt" bei jeder Erfassung frisch setzen.
+        template.prototype = { attributes: { typ, datum: Date.now() } };
+        await editor.startCreateFeaturesWorkflowAtFeatureCreation({
+            layer,
+            template,
+        });
+        begrenzeAufEinenPunkt();
+    }
+
+    // Wird das Editor-Fenster geöffnet, die Auswertung einklappen,
+    // damit sie nichts verdeckt.
+    function handleEditorExpand() {
+        if (editorExpand.current?.expanded) setAuswertungOffen(false);
+    }
+
+    // Auswertungsfenster mit der Kopfzeile verschieben.
+    function startVerschieben(event: React.PointerEvent<HTMLDivElement>) {
+        ziehen.current = {
+            px: event.clientX,
+            py: event.clientY,
+            x: fensterPos.x,
+            y: fensterPos.y,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    function verschiebe(event: React.PointerEvent<HTMLDivElement>) {
+        const start = ziehen.current;
+        if (!start) return;
+        const x = start.x + event.clientX - start.px;
+        const y = start.y + event.clientY - start.py;
+        // Im Kartenbereich bleiben.
+        setFensterPos({
+            x: Math.min(0, Math.max(-(window.innerWidth - 140), x)),
+            y: Math.min(0, Math.max(-(window.innerHeight - 160), y)),
+        });
+    }
+    function stoppVerschieben() {
+        ziehen.current = null;
+    }
+
+    // Treffer der Ortssuche anzeigen.
+    function geheZuOrt(treffer: Treffer) {
+        void mapElement.current?.goTo({
+            center: [treffer.lon, treffer.lat],
+            zoom: treffer.zoom,
+        });
+        if (sucheExpand.current) sucheExpand.current.expanded = false;
+    }
+
+    function merkeAenderungen() {
+        const form =
+            editorElement.current?.activeWorkflow?.data.viewModel.formViewModel;
+        if (!form || gemerkt.has(form)) return;
+        gemerkt.add(form);
+        (
+            form as unknown as {
+                on(name: string, hoerer: () => void): unknown;
+            }
+        ).on('value-change', () => {
+            geaendert.current = true;
+        });
+    }
+
+    // Anzeige des Fensters dem Stand der Erfassung anpassen.
+    function beobachteAblauf() {
+        ablaufHandle.current?.remove();
+        const workflow = editorElement.current?.activeWorkflow;
+        if (!workflow) {
+            geaendert.current = false;
+            setAblauf(null);
+            return;
+        }
+        if (workflow.type !== 'create-features') {
+            setAblauf('bearbeiten');
+            return;
+        }
+        ablaufHandle.current = watch(
+            () => workflow.numPendingFeatures,
+            (anzahl) => setAblauf(anzahl > 0 ? 'neu' : 'setzen'),
+            { initial: true }
+        );
+    }
+
+    // Die Kopfzeile des Editors ("Features erstellen") ist überflüssig, unser
+    // Fenster hat schon einen Titel. In der Foto-Ansicht bleibt sie wegen des
+    // Pfeils zurück zum Formular, dort mit dem Titel "Fotos".
+    function richteKopfzeileEin() {
+        const wurzel = editorElement.current?.shadowRoot;
+        if (!wurzel || kopfBeobachter.current) return;
+        const anpassen = () => {
+            wurzel.querySelectorAll('calcite-flow-item').forEach((ansicht) => {
+                const kopf = ansicht.shadowRoot
+                    ?.querySelector('calcite-panel')
+                    ?.shadowRoot?.querySelector<HTMLElement>('header');
+                if (!kopf) return;
+                const formular = ansicht.querySelector(
+                    'calcite-input-date-picker'
+                );
+                kopf.style.display = formular ? 'none' : '';
+                const titel = translate(sprache.current, 'fotos');
+                if (!formular && ansicht.heading !== titel)
+                    ansicht.heading = titel;
+            });
+        };
+        let wartend = 0;
+        kopfBeobachter.current = new MutationObserver(() => {
+            anpassen();
+            // Nochmals, falls die Ansicht noch nicht fertig aufgebaut war.
+            window.clearTimeout(wartend);
+            wartend = window.setTimeout(anpassen, 200);
+        });
+        kopfBeobachter.current.observe(wurzel, {
+            childList: true,
+            subtree: true,
+        });
+        anpassen();
+    }
+
+    // Pfeil "<" im Formular (falls sichtbar): wie "Schliessen" (mit Rückfrage). In der
+    // Foto-Ansicht führt er wie gewohnt zurück zum Formular.
+    function handleEditorKlick(event: React.MouseEvent) {
+        const pfad = event.nativeEvent
+            .composedPath()
+            .filter((n): n is Element => n instanceof Element);
+        const zurueck = pfad.some((n) => n.classList.contains('back-button'));
+        const ansicht = pfad.find((n) => n.tagName === 'CALCITE-FLOW-ITEM');
+        if (!zurueck || !ansicht?.querySelector('calcite-input-date-picker'))
+            return;
+        event.preventDefault();
+        event.stopPropagation();
+        void schliesseEditor();
+    }
+
     function handleEditorReady() {
+        richteKopfzeileEin();
+        beobachteAblauf();
+        begrenzeAufEinenPunkt();
+        merkeAenderungen();
         watchKanton();
         beobachteFormular();
         editorHandle.current?.remove();
@@ -1091,15 +1434,12 @@ export default function MapView() {
     }
 
     // Popup-Knopf "Bearbeiten / Kontrolle erfassen".
-    async function handlePopupAction(event: Event) {
-        const detail = (event as CustomEvent<{ action?: { id?: string } }>)
-            .detail;
-        if (detail?.action?.id !== 'bearbeiten') return;
-        const feature = mapElement.current?.popupElement?.selectedFeature;
-        if (!feature) return;
+    bearbeitePunkt = async (punkt) => {
         const editor = await openEditor();
-        await editor?.startUpdateWorkflowAtFeatureEdit(feature);
-    }
+        setzeFormular(layer, language, false);
+        geaendert.current = false;
+        await editor?.startUpdateWorkflowAtFeatureEdit(punkt);
+    };
 
     // Neuen Punkt am aktuellen GPS-Standort erfassen.
     function handleGps() {
@@ -1116,6 +1456,7 @@ export default function MapView() {
                 });
                 await mapElement.current?.goTo({ target: point, zoom: 17 });
                 const editor = await openEditor();
+                setzeFormular(layer, language, true);
                 await editor?.startCreateFeaturesWorkflowAtFeatureEdit({
                     initialFeature: new Graphic({
                         geometry: point,
@@ -1129,6 +1470,7 @@ export default function MapView() {
                         layer,
                     }),
                 });
+                begrenzeAufEinenPunkt();
                 setStatus('gpsOk');
             },
             () => setStatus('gpsFehler'),
@@ -1139,23 +1481,44 @@ export default function MapView() {
     // Diagramm für das gewählte Feld (neu) aufbauen.
     async function erstelleDiagramm(feld: string) {
         const nummer = ++diagrammAnfrage.current;
+        // Diagramm ganz neu aufbauen, sonst meldet es seine Zahlen nicht erneut.
+        setChartModel(undefined);
         try {
             const model = await createModel({ layer, chartType: 'pieChart' });
             model.category = feld;
-            // Farben wie auf der Karte nur beim Typ (dort gibt es sie).
-            model.colorMatch = feld === mapConfig.categoryRenderer.field;
             model.chartTitleVisibility = false;
-            model.legendVisibility = true;
-            model.legendTitleVisibility = false;
-            model.legendPosition = 'right';
+            // Nur der Kreis: Die Liste mit Farben und Prozenten steht darunter.
+            model.legendVisibility = false;
             model.dataLabelsVisibility = false;
-            model.displayPercentageOnLegendItems = true;
             model.dataLabelsInside = true;
             model.displayPercentageOnDataLabel = true;
             model.decimalPlaces = 0;
             await model.update();
             if (nummer !== diagrammAnfrage.current) return;
+            // Genau die Farben der Punkte und der Legende. Mit colorMatch = true
+            // zeigt das Diagramm sie nur mit 70 % Deckkraft, also blasser.
+            const infos =
+                (layer.renderer as UniqueValueRenderer).uniqueValueInfos ?? [];
+            model.colorMatch = false;
+            model.slices = infos.map((info) => ({
+                sliceId: String(info.value),
+                originalLabel: String(info.value),
+                label: info.label ?? String(info.value),
+                fillSymbol: {
+                    type: 'esriSFS',
+                    style: 'esriSFSSolid',
+                    color: deckendeFarbe(info.symbol?.color),
+                    outline: {
+                        type: 'esriSLS',
+                        style: 'esriSLSSolid',
+                        color: [255, 255, 255, 255],
+                        width: 1,
+                    },
+                },
+            }));
             setChartError(false);
+            setAnteile([]);
+            setOhneDaten(false);
             setChartModel(model);
         } catch (cause) {
             if (nummer !== diagrammAnfrage.current) return;
@@ -1163,6 +1526,42 @@ export default function MapView() {
             setChartError(true);
         }
     }
+
+    // Das Diagramm hat gerechnet (auch nach Zeitschieber oder Auswahl).
+    function handleDiagrammDaten(event: CustomEvent<unknown>) {
+        const daten = event.detail as {
+            chartData?: { dataItems?: Record<string, unknown>[] };
+        };
+        const stuecke = (daten.chartData?.dataItems ?? []).map((item) => {
+            const feld = Object.keys(item).find((k) => /^count_/i.test(k));
+            return {
+                id: String(item.arcgis_charts_slice_id),
+                name: String(item.arcgis_charts_x_axis_display_field ?? ''),
+                anzahl: Number(feld ? item[feld] : 0),
+            };
+        });
+        setOhneDaten(!stuecke.length);
+        const summe = stuecke.reduce((n, stueck) => n + stueck.anzahl, 0);
+        const infos =
+            (layer.renderer as UniqueValueRenderer).uniqueValueInfos ?? [];
+        setAnteile(
+            stuecke
+                .filter((stueck) => stueck.anzahl > 0)
+                .sort((a, b) => b.anzahl - a.anzahl)
+                .map(({ id, name, anzahl }) => {
+                    const info = infos.find((i) => String(i.value) === id);
+                    const [r, g, b] = deckendeFarbe(info?.symbol?.color);
+                    return {
+                        id,
+                        name: info?.label ?? name,
+                        farbe: `rgb(${r}, ${g}, ${b})`,
+                        prozent: Math.round((anzahl / summe) * 100),
+                    };
+                })
+        );
+    }
+
+    diagrammRef.current = () => void erstelleDiagramm(diagrammFeld);
 
     // Liste der Schulen / Organisationen aus den Daten holen.
     async function ladeSchulen() {
@@ -1197,7 +1596,6 @@ export default function MapView() {
     function handleSchule(name: string) {
         setSchule(name);
         layer.definitionExpression = name ? schulBedingung(name) : '';
-        setChartModel(undefined);
         void erstelleDiagramm(diagrammFeld);
         if (name) void zoomeAufSchule(name);
     }
@@ -1220,9 +1618,124 @@ export default function MapView() {
     }
 
     function handleDiagrammFeld(feld: string) {
+        setzeRenderer(layer, feld, language, schulen);
         setDiagrammFeld(feld);
-        setChartModel(undefined);
         void erstelleDiagramm(feld);
+    }
+
+    // Datei im Browser herunterladen.
+    function herunterladen(inhalt: BlobPart, typ: string, dateiname: string) {
+        const url = URL.createObjectURL(new Blob([inhalt], { type: typ }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = dateiname;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // Alle Fotos (der gewählten Schule) als ZIP herunterladen, zusammen mit
+    // einer CSV, deren Spalte "fotos" die Dateinamen pro Punkt enthält.
+    async function handleFotoExport() {
+        setExportLaeuft(true);
+        setError('');
+        setStatus('fotoExportLaeuft');
+        setStatusDetail('');
+        try {
+            // Nur Punkte im Zeitraum des Zeitschiebers (Datum Aufstellen/Fund).
+            const punkte = (
+                await alleDatenpunkte(
+                    layer,
+                    schule ? schulBedingung(schule) : '1=1'
+                )
+            ).filter((p) => imZeitraum(p.attributes?.datum, zeitraum));
+            const ids = punkte.map((p) => p.getObjectId() as number);
+            const infos: Record<string, { url?: string; name?: string }[]> = {};
+            for (let i = 0; i < ids.length; i += 100) {
+                Object.assign(
+                    infos,
+                    await layer.queryAttachments({
+                        objectIds: ids.slice(i, i + 100),
+                    })
+                );
+            }
+            const gesamt = Object.values(infos).reduce(
+                (n, liste) => n + liste.length,
+                0
+            );
+            if (!gesamt) {
+                setStatus('keineFotos');
+                return;
+            }
+            const t = (key: string) => translate(language, key);
+            const dateien: Record<string, Uint8Array> = {};
+            const fotoNamen = new Map<number, string[]>();
+            let geladen = 0;
+            for (const punkt of punkte) {
+                const id = punkt.getObjectId() as number;
+                const a = punkt.attributes ?? {};
+                const typText =
+                    optionLabel(
+                        options.typ.find((o) => o.value === a.typ),
+                        t
+                    ) ?? '';
+                for (const [nr, info] of (infos[id] ?? []).entries()) {
+                    if (!info.url) continue;
+                    const antwort = await fetch(info.url);
+                    const endung =
+                        info.name?.split('.').pop()?.toLowerCase() || 'jpg';
+                    const name = [
+                        id,
+                        dateiTeil(typText),
+                        dateiTeil(String(a.name ?? '')),
+                        datumText(a.datum).slice(0, 10),
+                        nr + 1,
+                    ]
+                        .filter((teil) => teil !== '')
+                        .join('_');
+                    const datei = `${name}.${endung}`;
+                    dateien[`fotos/${datei}`] = new Uint8Array(
+                        await antwort.arrayBuffer()
+                    );
+                    fotoNamen.set(id, [...(fotoNamen.get(id) ?? []), datei]);
+                    geladen += 1;
+                    setStatusDetail(`${geladen}/${gesamt}`);
+                }
+            }
+            dateien['daten.csv'] = strToU8(
+                erstelleCsv(punkte, language, fotoNamen)
+            );
+            // Fotos sind schon komprimiert: nur verpacken (schneller).
+            const zip = zipSync(dateien, { level: 0 });
+            const teil = [
+                schule ? dateiTeil(schule) : '',
+                zeitraum
+                    ? `${datumText(zeitraum.start.getTime()).slice(
+                          0,
+                          10
+                      )}_bis_${datumText(zeitraum.end.getTime()).slice(0, 10)}`
+                    : '',
+            ]
+                .filter(Boolean)
+                .map((t) => `${t}_`)
+                .join('');
+            herunterladen(
+                zip,
+                'application/zip',
+                `tigermuecke_fotos_${teil}${datumText(Date.now()).slice(
+                    0,
+                    10
+                )}.zip`
+            );
+            setStatus('fotoExportFertig');
+            setStatusDetail(String(geladen));
+        } catch (cause) {
+            console.error('Foto-Export fehlgeschlagen:', cause);
+            setError('exportFehler');
+        } finally {
+            setExportLaeuft(false);
+        }
     }
 
     // Alle Datenpunkte als CSV herunterladen.
@@ -1292,20 +1805,22 @@ export default function MapView() {
                 setStatusDetail(fehlend.join(', '));
             }
 
-            // Die Karte erzeugt ihr Popup selbst; dort auf den Bearbeiten-Knopf hören.
-            popupHandle.current?.remove();
-            popupHandle.current = watch(
-                () => element.popupElement,
-                (popup) => {
-                    if (!popup || popup.dataset.bearbeiten) return;
-                    popup.dataset.bearbeiten = 'ja';
-                    popup.addEventListener(
-                        'arcgisTriggerAction',
-                        handlePopupAction
-                    );
-                },
-                { initial: true }
-            );
+            // Nach dem Speichern eines Punkts ist die Erfassung fertig.
+            editsHandle.current?.remove();
+            editsHandle.current = layer.on('edits', (event: EditsEreignis) => {
+                const ok = [
+                    ...event.addedFeatures,
+                    ...event.updatedFeatures,
+                ].some((f) => !f.error);
+                if (!ok) return;
+                setTimeout(async () => {
+                    const editor = editorElement.current;
+                    if (editor?.activeWorkflow)
+                        await editor.cancelWorkflow({ force: true });
+                    if (editorExpand.current)
+                        editorExpand.current.expanded = false;
+                }, 300);
+            });
 
             const manager = element.selectionManager;
             if (!manager.sources.includes(layer)) manager.sources.add(layer);
@@ -1325,16 +1840,14 @@ export default function MapView() {
                 : null;
             if (signal.aborted) return;
             let extent = layer.timeInfo?.fullTimeExtent;
-            // Zeitschieber bis heute verlängern, damit neue Punkte sichtbar bleiben.
-            if (layer.timeInfo && extent?.start && extent?.end) {
-                const morgen = Date.now() + 86400000;
-                if (extent.end.getTime() < morgen) {
-                    extent = new TimeExtent({
-                        start: extent.start,
-                        end: new Date(morgen),
-                    });
-                    layer.timeInfo.fullTimeExtent = extent;
-                }
+            // Der Zeitschieber endet immer heute: auch wenn der letzte Punkt älter
+            // ist oder ein Punkt irrtümlich ein Datum in der Zukunft hat.
+            if (layer.timeInfo && extent?.start) {
+                extent = new TimeExtent({
+                    start: extent.start,
+                    end: endeHeute(),
+                });
+                layer.timeInfo.fullTimeExtent = extent;
             }
             if (
                 mapConfig.showTimeBar &&
@@ -1343,6 +1856,7 @@ export default function MapView() {
                 extent.start.getTime() < extent.end.getTime()
             ) {
                 setFullTimeExtent(extent.clone());
+                setZeitraum({ start: extent.start, end: extent.end });
                 setStatus(count === 0 ? 'empty' : 'readyTimeline');
             } else {
                 setStatus(
@@ -1374,6 +1888,15 @@ export default function MapView() {
                 onarcgisViewReadyChange={handleViewReady}
                 onarcgisViewReadyError={() => setError('loadError')}
             >
+                <arcgis-expand
+                    ref={sucheExpand}
+                    slot="top-left"
+                    expandIcon="search"
+                    expandTooltip={t('suche')}
+                    collapseTooltip={t('collapse')}
+                >
+                    <Ortssuche onTreffer={geheZuOrt} />
+                </arcgis-expand>
                 <arcgis-zoom slot="top-left" />
                 <arcgis-home slot="top-left" />
                 <arcgis-locate slot="top-left" />
@@ -1412,117 +1935,282 @@ export default function MapView() {
                         slot="top-right"
                         group="top-right"
                         expandIcon="pencil"
-                        expandTooltip={t('editObservations')}
+                        expandTooltip={t('punktErfassen')}
                         collapseTooltip={t('collapse')}
+                        onarcgisPropertyChange={handleEditorExpand}
                     >
-                        <arcgis-editor
-                            ref={editorElement}
-                            onarcgisReady={handleEditorReady}
-                            onarcgisPropertyChange={handleEditorReady}
-                            referenceElement="observations-map"
-                            layerInfos={editorLayers}
-                            syncViewSelection
-                        />
+                        <div
+                            onClickCapture={handleEditorKlick}
+                            className={`editor-rahmen${
+                                ablauf && ablauf !== 'setzen'
+                                    ? ''
+                                    : ' nur-start'
+                            }`}
+                        >
+                            <div className="fenster-kopf">
+                                <strong>
+                                    {t(
+                                        ablauf === 'bearbeiten'
+                                            ? 'punktBearbeiten'
+                                            : 'punktErfassen'
+                                    )}
+                                </strong>
+                                <button
+                                    type="button"
+                                    onClick={schliesseEditor}
+                                    aria-label={t('schliessen')}
+                                >
+                                    ✕ {t('schliessen')}
+                                </button>
+                            </div>
+                            {ablauf === 'setzen' && (
+                                <p className="setzen-hinweis">
+                                    {t('setzenHinweis')}
+                                </p>
+                            )}
+                            {!ablauf && (
+                                <div className="erfassen-start">
+                                    <p>{t('erfassenFrage')}</p>
+                                    {mapConfig.categoryRenderer.values.map(
+                                        (v) => (
+                                            <button
+                                                key={v.value}
+                                                type="button"
+                                                onClick={() =>
+                                                    void starteErfassung(
+                                                        v.value
+                                                    )
+                                                }
+                                            >
+                                                <span
+                                                    className="farbpunkt"
+                                                    style={{
+                                                        background: v.color,
+                                                    }}
+                                                />
+                                                {t(v.labelKey)}
+                                            </button>
+                                        )
+                                    )}
+                                    <p className="erfassen-hinweis">
+                                        {t('erfassenHinweis')}
+                                    </p>
+                                </div>
+                            )}
+                            <arcgis-editor
+                                ref={editorElement}
+                                className={
+                                    ablauf && ablauf !== 'setzen'
+                                        ? ''
+                                        : 'versteckt'
+                                }
+                                onarcgisReady={handleEditorReady}
+                                onarcgisPropertyChange={handleEditorReady}
+                                referenceElement="observations-map"
+                                layerInfos={editorLayers}
+                                hideSettingsMenu
+                                hideEditFeaturesSection
+                                hideCreateFeaturesSection
+                                hideSelectionToolbar
+                                hideUndoRedoButtons
+                                hideZoomToButton
+                                hideMergeButton
+                                hideSplitButton
+                                hideLabelsToggle
+                                hideTooltipsToggle
+                                hideSketch
+                            />
+                        </div>
                     </arcgis-expand>
                 )}
                 <aside
                     slot="bottom-right"
-                    className="category-chart"
-                    aria-label={t('chartTitle')}
+                    className={`category-chart${
+                        auswertungOffen ? '' : ' eingeklappt'
+                    }`}
+                    aria-label={t('auswertung')}
+                    style={{
+                        transform: `translate(${fensterPos.x}px, ${fensterPos.y}px)`,
+                    }}
                 >
-                    <label className="diagramm-wahl">
-                        {t('schuleFilter')}{' '}
-                        <select
-                            value={schule}
-                            onChange={(event) =>
-                                handleSchule(event.target.value)
-                            }
-                        >
-                            <option value="">{t('alleSchulen')}</option>
-                            {schulen.map((name) => (
-                                <option key={name} value={name}>
-                                    {name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    <h2>{t('chartTitle')}</h2>
-                    <label className="diagramm-wahl">
-                        {t('diagrammNach')}{' '}
-                        <select
-                            value={diagrammFeld}
-                            onChange={(event) =>
-                                handleDiagrammFeld(event.target.value)
-                            }
-                        >
-                            {mapConfig.diagrammFelder.map((option) => (
-                                <option key={option.field} value={option.field}>
-                                    {t(option.labelKey)}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    <p role="status">
-                        {selectedCount > 0
-                            ? t('chartSelected').replace(
-                                  '{count}',
-                                  String(selectedCount)
-                              )
-                            : t('chartAll')}
-                    </p>
-                    {chartError ? (
-                        <p role="alert">{t('chartError')}</p>
-                    ) : chartModel ? (
-                        <arcgis-chart
-                            model={chartModel}
-                            layer={layer}
-                            referenceElement="observations-map"
-                            syncViewTimeExtent
-                            runtimeDataFilters={chartFilter}
-                            actionMode="none"
-                            legendInteractionsDisabled
-                        />
-                    ) : (
-                        <p>{t('loading')}</p>
-                    )}
-                    <button
-                        type="button"
-                        className="export-button"
-                        onClick={handleExport}
-                        disabled={exportLaeuft}
+                    <div
+                        className="fenster-kopf verschiebbar"
+                        onPointerDown={startVerschieben}
+                        onPointerMove={verschiebe}
+                        onPointerUp={stoppVerschieben}
+                        onPointerCancel={stoppVerschieben}
+                        title={t('verschieben')}
                     >
-                        {t(exportLaeuft ? 'exportLaeuft' : 'exportKnopf')}
-                    </button>
+                        <strong>⠿ {t('auswertung')}</strong>
+                        <button
+                            type="button"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={() =>
+                                setAuswertungOffen((offen) => !offen)
+                            }
+                            aria-expanded={auswertungOffen}
+                        >
+                            {auswertungOffen
+                                ? `– ${t('einklappen')}`
+                                : `+ ${t('aufklappen')}`}
+                        </button>
+                    </div>
+                    {auswertungOffen && (
+                        <div className="auswertung-inhalt">
+                            <label className="diagramm-wahl">
+                                {t('schuleFilter')}{' '}
+                                <select
+                                    value={schule}
+                                    onChange={(event) =>
+                                        handleSchule(event.target.value)
+                                    }
+                                >
+                                    <option value="">{t('alleSchulen')}</option>
+                                    {schulen.map((name) => (
+                                        <option key={name} value={name}>
+                                            {name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <h2>{t('chartTitle')}</h2>
+                            <label className="diagramm-wahl">
+                                {t('diagrammNach')}{' '}
+                                <select
+                                    value={diagrammFeld}
+                                    onChange={(event) =>
+                                        handleDiagrammFeld(event.target.value)
+                                    }
+                                >
+                                    {mapConfig.diagrammFelder.map((option) => (
+                                        <option
+                                            key={option.field}
+                                            value={option.field}
+                                        >
+                                            {t(option.labelKey)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <p role="status">
+                                {selectedCount > 0
+                                    ? t('chartSelected').replace(
+                                          '{count}',
+                                          String(selectedCount)
+                                      )
+                                    : t('chartAll')}
+                            </p>
+                            {chartError ? (
+                                <p role="alert">{t('chartError')}</p>
+                            ) : chartModel ? (
+                                <>
+                                    <arcgis-chart
+                                        model={chartModel}
+                                        layer={layer}
+                                        referenceElement="observations-map"
+                                        syncViewTimeExtent
+                                        runtimeDataFilters={chartFilter}
+                                        actionMode="none"
+                                        legendInteractionsDisabled
+                                        onarcgisDataProcessComplete={
+                                            handleDiagrammDaten
+                                        }
+                                        onarcgisBadDataWarningRaise={() => {
+                                            setAnteile([]);
+                                            setOhneDaten(true);
+                                        }}
+                                        className={
+                                            ohneDaten ? 'ohne-daten' : ''
+                                        }
+                                    />
+                                    <ul className="anteile">
+                                        {anteile.map((a) => (
+                                            <li key={a.id}>
+                                                <span
+                                                    className="farbpunkt"
+                                                    style={{
+                                                        background: a.farbe,
+                                                    }}
+                                                />
+                                                <span className="anteil-name">
+                                                    {a.name}
+                                                </span>
+                                                <strong>{a.prozent} %</strong>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </>
+                            ) : (
+                                <p>{t('loading')}</p>
+                            )}
+                            <button
+                                type="button"
+                                className="export-button"
+                                onClick={handleExport}
+                                disabled={exportLaeuft}
+                            >
+                                {t(
+                                    exportLaeuft
+                                        ? 'exportLaeuft'
+                                        : 'exportKnopf'
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                className="export-button export-button-zweit"
+                                onClick={handleFotoExport}
+                                disabled={exportLaeuft}
+                            >
+                                {t('fotoExportKnopf')}
+                            </button>
+                        </div>
+                    )}
                 </aside>
                 {fullTimeExtent && (
                     <arcgis-time-bar
+                        ref={zeitschieber}
+                        onarcgisPropertyChange={() => {
+                            const te = zeitschieber.current?.timeExtent;
+                            if (te?.start && te?.end)
+                                setZeitraum({ start: te.start, end: te.end });
+                        }}
                         slot="bottom-left"
                         mode="time-window"
                         floating
                         fullTimeExtent={fullTimeExtent}
                         timeExtent={fullTimeExtent}
                         stops={timeStops}
-                        showPlay
-                        showNext
-                        showPrevious
                         showTimeExtent
                     >
+                        {/* Links und rechts steht der gewählte Zeitraum. */}
                         <arcgis-time-bar-slider
                             slot="time-extent"
+                            popoverDisplay="none"
                             showMin
                             showMax
-                        />
+                        >
+                            <span slot="min" className="zeit-datum">
+                                {zeitraum &&
+                                    datumKurz(zeitraum.start, language)}
+                            </span>
+                            <span slot="max" className="zeit-datum">
+                                {zeitraum && datumKurz(zeitraum.end, language)}
+                            </span>
+                        </arcgis-time-bar-slider>
                     </arcgis-time-bar>
                 )}
             </arcgis-map>
             <DebugPanel />
-            <p
-                className={`map-status${error ? ' map-status-error' : ''}`}
-                role={error ? 'alert' : 'status'}
-            >
-                {t(error || status).replace('{anzahl}', statusDetail)}
-                {error && statusDetail ? ` ${statusDetail}` : ''}
-            </p>
+            {/* Nur bei Meldungen sichtbar, nicht im Normalzustand. */}
+            {(error || !['ready', 'readyTimeline'].includes(status)) && (
+                <p
+                    className={`map-status${error ? ' map-status-error' : ''}`}
+                    role={error ? 'alert' : 'status'}
+                >
+                    {t(error || status).replace('{anzahl}', statusDetail)}
+                    {error && statusDetail ? ` ${statusDetail}` : ''}
+                </p>
+            )}
         </section>
     );
 }

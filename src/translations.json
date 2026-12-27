@@ -65,12 +65,6 @@
         "fr": "Afficher la légende",
         "it": "Mostra legenda"
     },
-    "editObservations": {
-        "en": "Add and edit",
-        "de": "Erfassen und bearbeiten",
-        "fr": "Saisir et modifier",
-        "it": "Inserisci e modifica"
-    },
     "collapse": {
         "en": "Collapse",
         "de": "Einklappen",
@@ -395,35 +389,23 @@
         "fr": "Modifier / saisir un contrôle",
         "it": "Modifica / aggiungi controllo"
     },
-    "bearbeitenHinweis": {
-        "en": "Checks after 5, 10 and 15 days: tap “Edit / add check” above.",
-        "de": "Kontrollen nach 5, 10 und 15 Tagen: oben auf „Bearbeiten / Kontrolle erfassen“ tippen.",
-        "fr": "Contrôles après 5, 10 et 15 jours : touchez « Modifier / saisir un contrôle ».",
-        "it": "Controlli dopo 5, 10 e 15 giorni: tocca “Modifica / aggiungi controllo”."
-    },
     "grunddaten": {
         "en": "Basic data",
         "de": "Grunddaten",
         "fr": "Données de base",
         "it": "Dati di base"
     },
-    "formularHinweis": {
-        "en": "Fill in the **basic data** first and save. Add the **checks** after 5, 10 and 15 days later: tap the point → *Edit / add check*. Identification help: **?** button top right.",
-        "de": "Zuerst **Grunddaten** ausfüllen und speichern. Die **Kontrollen** nach 5, 10 und 15 Tagen trägst du später ein: Punkt antippen → *Bearbeiten / Kontrolle erfassen*. Hilfe zur Bestimmung: Knopf **?** oben rechts.",
-        "fr": "Remplissez d’abord les **données de base** et enregistrez. Les **contrôles** après 5, 10 et 15 jours se saisissent plus tard : touchez le point → *Modifier / saisir un contrôle*. Aide : bouton **?** en haut à droite.",
-        "it": "Compila prima i **dati di base** e salva. I **controlli** dopo 5, 10 e 15 giorni si inseriscono dopo: tocca il punto → *Modifica / aggiungi controllo*. Aiuto: pulsante **?** in alto a destra."
-    },
     "fotos": {
-        "en": "Photos",
         "de": "Fotos",
+        "en": "Photos",
         "fr": "Photos",
         "it": "Foto"
     },
     "fotosHinweis": {
-        "en": "Photos of eggs (e.g. through the microscope), mosquitoes or the breeding site. Photos can be added once the point has been saved.",
-        "de": "Fotos von Eiern (z. B. durchs Mikroskop), Mücken oder der Brutstätte. Fotos lassen sich hinzufügen, nachdem der Punkt einmal gespeichert ist.",
-        "fr": "Photos d’œufs (p. ex. au microscope), de moustiques ou du gîte. Ajout possible après le premier enregistrement.",
-        "it": "Foto di uova (p. es. al microscopio), zanzare o del focolaio. Si possono aggiungere dopo il primo salvataggio."
+        "de": "Foto aufnehmen oder auswählen, z. B. Eier durchs Binokular, gefangene Mücken oder die Brutstätte. Keine Personen fotografieren.",
+        "en": "Take or choose a photo, e.g. eggs through the microscope, caught mosquitoes or the breeding site. Do not photograph people.",
+        "fr": "Prendre ou choisir une photo (œufs, moustiques, gîte). Pas de personnes.",
+        "it": "Scatta o scegli una foto (uova, zanzare, focolaio). Niente persone."
     },
     "gpsKnopf": {
         "en": "+ GPS",
@@ -688,5 +670,119 @@
         "en": "All",
         "fr": "Toutes",
         "it": "Tutte"
+    },
+    "ohneWert": {
+        "de": "ohne Wert / nicht zutreffend",
+        "en": "no value / not applicable",
+        "fr": "sans valeur / sans objet",
+        "it": "senza valore / non pertinente"
+    },
+    "suche": {
+        "de": "Strasse oder Ort suchen",
+        "en": "Search street or place",
+        "fr": "Chercher une rue ou un lieu",
+        "it": "Cerca via o luogo"
+    },
+    "sucheHinweis": {
+        "de": "z. B. Bahnhofstrasse Luzern",
+        "en": "e.g. Bahnhofstrasse Luzern",
+        "fr": "p. ex. Rue de Lausanne Genève",
+        "it": "p. es. Via Nassa Lugano"
+    },
+    "sucheFehler": {
+        "de": "Suche zurzeit nicht verfügbar.",
+        "en": "Search currently unavailable.",
+        "fr": "Recherche indisponible.",
+        "it": "Ricerca non disponibile."
+    },
+    "schliessen": {
+        "de": "Schliessen",
+        "en": "Close",
+        "fr": "Fermer",
+        "it": "Chiudi"
+    },
+    "auswertung": {
+        "de": "Auswertung",
+        "en": "Analysis",
+        "fr": "Analyse",
+        "it": "Analisi"
+    },
+    "einklappen": {
+        "de": "Einklappen",
+        "en": "Collapse",
+        "fr": "Réduire",
+        "it": "Riduci"
+    },
+    "aufklappen": {
+        "de": "Aufklappen",
+        "en": "Expand",
+        "fr": "Agrandir",
+        "it": "Espandi"
+    },
+    "verschieben": {
+        "de": "An der Kopfzeile ziehen, um das Fenster zu verschieben",
+        "en": "Drag the header to move the window",
+        "fr": "Faites glisser l’en-tête pour déplacer",
+        "it": "Trascina l’intestazione per spostare"
+    },
+    "fotoExportKnopf": {
+        "de": "Fotos exportieren (ZIP)",
+        "en": "Export photos (ZIP)",
+        "fr": "Exporter les photos (ZIP)",
+        "it": "Esporta foto (ZIP)"
+    },
+    "fotoExportLaeuft": {
+        "de": "Fotos werden geladen… {anzahl}",
+        "en": "Loading photos… {anzahl}",
+        "fr": "Chargement des photos… {anzahl}",
+        "it": "Caricamento foto… {anzahl}"
+    },
+    "fotoExportFertig": {
+        "de": "{anzahl} Fotos als ZIP heruntergeladen (mit daten.csv).",
+        "en": "{anzahl} photos downloaded as ZIP (with daten.csv).",
+        "fr": "{anzahl} photos téléchargées en ZIP (avec daten.csv).",
+        "it": "{anzahl} foto scaricate come ZIP (con daten.csv)."
+    },
+    "keineFotos": {
+        "de": "Für diese Auswahl (Schule und Zeitraum) sind keine Fotos vorhanden.",
+        "en": "No photos for this selection (school and period).",
+        "fr": "Aucune photo pour cette sélection (école et période).",
+        "it": "Nessuna foto per questa selezione (scuola e periodo)."
+    },
+    "punktErfassen": {
+        "de": "Punkt erfassen",
+        "en": "Add a point",
+        "fr": "Saisir un point",
+        "it": "Aggiungi un punto"
+    },
+    "punktBearbeiten": {
+        "de": "Punkt bearbeiten",
+        "en": "Edit point",
+        "fr": "Modifier le point",
+        "it": "Modifica punto"
+    },
+    "erfassenFrage": {
+        "de": "Was möchtest du erfassen?",
+        "en": "What would you like to record?",
+        "fr": "Que souhaitez-vous saisir ?",
+        "it": "Cosa vuoi registrare?"
+    },
+    "erfassenHinweis": {
+        "de": "Danach auf die Karte tippen. Um einen Punkt zu bearbeiten oder eine Kontrolle nachzutragen, schliesse dieses Fenster und tippe den Punkt auf der Karte an.",
+        "en": "Then tap the map. To edit a point or add a check, close this window and tap the point on the map.",
+        "fr": "Touchez ensuite la carte. Pour modifier un point ou ajouter un contrôle, fermez cette fenêtre et touchez le point sur la carte.",
+        "it": "Poi tocca la mappa. Per modificare un punto o aggiungere un controllo, chiudi questa finestra e tocca il punto sulla mappa."
+    },
+    "verwerfenFrage": {
+        "de": "Eingaben verwerfen? Sie werden nicht gespeichert.",
+        "en": "Discard your entries? They will not be saved.",
+        "fr": "Abandonner la saisie ? Elle ne sera pas enregistrée.",
+        "it": "Annullare i dati inseriti? Non verranno salvati."
+    },
+    "setzenHinweis": {
+        "de": "Tippe jetzt auf der Karte auf die Stelle des Punkts.",
+        "en": "Now tap the location of the point on the map.",
+        "fr": "Touchez maintenant l’emplacement du point sur la carte.",
+        "it": "Ora tocca sulla mappa la posizione del punto."
     }
 }
